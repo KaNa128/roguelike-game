@@ -7,9 +7,9 @@
       "category": "normal",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle.gif",
-        "attack": "assets/gifs/player/player_attack.gif",
-        "hurt": "assets/gifs/player/player_hurt.gif"
+        "idle": "assets/gifs/player/player_idle_alpha.gif",
+        "attack": "assets/gifs/player/player_attack_alpha.gif",
+        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
       },
       "attacks": {
         "normal": {
@@ -47,9 +47,9 @@
       "category": "normal",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle.gif",
-        "attack": "assets/gifs/player/player_attack.gif",
-        "hurt": "assets/gifs/player/player_hurt.gif"
+        "idle": "assets/gifs/player/player_idle_alpha.gif",
+        "attack": "assets/gifs/player/player_attack_alpha.gif",
+        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
       },
       "attacks": {
         "normal": {
@@ -87,9 +87,9 @@
       "category": "special",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle.gif",
-        "attack": "assets/gifs/player/player_attack.gif",
-        "hurt": "assets/gifs/player/player_hurt.gif"
+        "idle": "assets/gifs/player/player_idle_alpha.gif",
+        "attack": "assets/gifs/player/player_attack_alpha.gif",
+        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
       },
       "attacks": {
         "normal": {
@@ -115,9 +115,9 @@
       "category": "special",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle.gif",
-        "attack": "assets/gifs/player/player_attack.gif",
-        "hurt": "assets/gifs/player/player_hurt.gif"
+        "idle": "assets/gifs/player/player_idle_alpha.gif",
+        "attack": "assets/gifs/player/player_attack_alpha.gif",
+        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
       },
       "attacks": {
         "normal": {
