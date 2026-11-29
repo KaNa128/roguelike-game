@@ -38,6 +38,21 @@ export class ActionPanel {
   build() {
     const panel = this.config.battleConfig.panel;
 
+    // 最左侧：当前武器出招表占位，后续按武器补充具体招式。
+    const comboSection = document.createElement('div');
+    comboSection.className = 'panel-section panel-section--combo';
+    comboSection.dataset.comboList = '';
+
+    const comboTitle = document.createElement('div');
+    comboTitle.className = 'panel-slot__title';
+    comboTitle.textContent = this.texts['panel.combo'];
+
+    const comboEmpty = document.createElement('div');
+    comboEmpty.className = 'panel-combo__empty';
+    comboEmpty.textContent = this.texts['panel.comboEmpty'];
+
+    comboSection.append(comboTitle, comboEmpty);
+
     // 第一列：当前手持普通武器 + 切换 / 格挡
     const normalSection = document.createElement('div');
     normalSection.className = 'panel-section panel-section--normal';
@@ -95,7 +110,7 @@ export class ActionPanel {
     );
     utilSection.appendChild(utilStack);
 
-    this.root.append(normalSection, specialSection, itemSection, utilSection);
+    this.root.append(comboSection, normalSection, specialSection, itemSection, utilSection);
   }
 
   setInteractive(interactive) {

@@ -18,6 +18,8 @@ const EVENT_DURATION = {
   specialUsesChange: 160,
   turnEnd: 120,
   battleEnd: 700,
+  enemyDefeated: 600,
+  targetChanged: 120,
 };
 
 export class BattlePresenter {
@@ -32,17 +34,23 @@ export class BattlePresenter {
     this.resultPayload = null;
   }
 
-  start({ bossId, scaling, playerSavedData }) {
+  start({ bossId, bossIds, scaling, playerSavedData }) {
     this.unsubscribe = this.module.subscribe((event) => this.handleEvent(event));
     this.module.onResult((payload) => {
       this.resultPayload = payload;
     });
 
     this.view.setInteractive(false);
-    const snapshot = this.module.start({ bossId, scaling, playerSavedData });
+    const snapshot = this.module.start({ bossId, bossIds, scaling, playerSavedData });
     this.view.render(snapshot);
     this.pump();
     return snapshot;
+  }
+
+  selectTarget(index) {
+    if (this.playing) return;
+    const result = this.module.selectTarget(index);
+    if (result.ok) this.view.render(this.module.getSnapshot());
   }
 
   handleEvent(event) {

@@ -18,7 +18,7 @@
 | 百分比 | 一律写小数（`0.08` 表示 8%），禁止写 `"8%"` |
 | 权重 | 非负整数，同一列表内相对比例，不要求和为 100 |
 | 时间 | 毫秒整数（`animDurationMs`、`hitAtMs`） |
-| 路径 | 相对项目根，正斜杠，如 `assets/gifs/player/player_idle.gif` |
+| 路径 | 相对项目根，正斜杠，如 `assets/gifs/player/player_idle_alpha.gif` |
 | 未知字段 | 当前不校验；类型错误与引用断裂报错并终止启动 |
 
 ## 2. `weapons.json`
@@ -50,9 +50,9 @@
 
 ```json
 {
-  "idle": "assets/gifs/player/player_idle.gif",
-  "attack": "assets/gifs/player/player_attack.gif",
-  "hurt": "assets/gifs/player/player_hurt.gif"
+  "idle": "assets/gifs/player/player_idle_alpha.gif",
+  "attack": "assets/gifs/player/player_attack_alpha.gif",
+  "hurt": "assets/gifs/player/player_hurt_alpha.gif"
 }
 ```
 
@@ -85,9 +85,9 @@
       "category": "normal",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle.gif",
-        "attack": "assets/gifs/player/player_attack.gif",
-        "hurt": "assets/gifs/player/player_hurt.gif"
+        "idle": "assets/gifs/player/player_idle_alpha.gif",
+        "attack": "assets/gifs/player/player_attack_alpha.gif",
+        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
       },
       "attacks": {
         "normal": {
@@ -125,9 +125,9 @@
       "category": "normal",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle.gif",
-        "attack": "assets/gifs/player/player_attack.gif",
-        "hurt": "assets/gifs/player/player_hurt.gif"
+        "idle": "assets/gifs/player/player_idle_alpha.gif",
+        "attack": "assets/gifs/player/player_attack_alpha.gif",
+        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
       },
       "attacks": {
         "normal": {
@@ -165,9 +165,9 @@
       "category": "special",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle.gif",
-        "attack": "assets/gifs/player/player_attack.gif",
-        "hurt": "assets/gifs/player/player_hurt.gif"
+        "idle": "assets/gifs/player/player_idle_alpha.gif",
+        "attack": "assets/gifs/player/player_attack_alpha.gif",
+        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
       },
       "attacks": {
         "normal": {
@@ -193,9 +193,9 @@
       "category": "special",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle.gif",
-        "attack": "assets/gifs/player/player_attack.gif",
-        "hurt": "assets/gifs/player/player_hurt.gif"
+        "idle": "assets/gifs/player/player_idle_alpha.gif",
+        "attack": "assets/gifs/player/player_attack_alpha.gif",
+        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
       },
       "attacks": {
         "normal": {
@@ -272,10 +272,10 @@
 
 ```json
 {
-  "idle": "assets/gifs/bosses/boss_01_idle.gif",
-  "attack": "assets/gifs/bosses/boss_01_attack.gif",
-  "hurt": "assets/gifs/bosses/boss_01_hurt.gif",
-  "break": "assets/gifs/bosses/boss_01_break.gif"
+  "idle": "assets/敌人/GIF/小兵/小兵 刀/待机.gif",
+  "attack": "assets/敌人/GIF/小兵/小兵 刀/攻击.gif",
+  "hurt": "assets/敌人/GIF/小兵/小兵 刀/受击.gif",
+  "break": "assets/敌人/GIF/小兵/小兵 刀/破防.gif"
 }
 ```
 
@@ -302,14 +302,14 @@ result   = round1(effective)
   "bosses": [
     {
       "id": "boss_01",
-      "name": "无名武者",
+      "name": "小兵 刀",
       "maxHp": 100,
       "maxRage": 30,
       "art": {
-        "idle": "assets/gifs/bosses/boss_01_idle.gif",
-        "attack": "assets/gifs/bosses/boss_01_attack.gif",
-        "hurt": "assets/gifs/bosses/boss_01_hurt.gif",
-        "break": "assets/gifs/bosses/boss_01_break.gif"
+        "idle": "assets/敌人/GIF/小兵/小兵 刀/待机.gif",
+        "attack": "assets/敌人/GIF/小兵/小兵 刀/攻击.gif",
+        "hurt": "assets/敌人/GIF/小兵/小兵 刀/受击.gif",
+        "break": "assets/敌人/GIF/小兵/小兵 刀/破防.gif"
       },
       "phases": [
         {
@@ -485,7 +485,11 @@ for each switch 指令 in queue（按 seq 升序）:
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `seq` | integer | 从 1 开始 |
+| `seq` | integer | **整条加长意图队列内**的全局序号，从 1 开始 |
+| `enemySeq` | integer | 该敌人在本回合内的序号，从 1 开始 |
+| `bossIndex` | integer | 所属敌人站位下标，从左到右从 0 开始 |
+| `bossName` | string | 冗余敌人名，供 Tooltip 直接显示 |
+| `phaseId` | string | 生成时命中的阶段，用于连招判定 |
 | `actionId` | string | 对应 `bosses.json.actions[].id` |
 | `name` | string | 冗余显示名 |
 | `opType` | `"normal"` \| `"special"` | 冗余，便于 UI 直接渲染 |
@@ -494,6 +498,9 @@ for each switch 指令 in queue（按 seq 升序）:
 | `effects` | string[] | 冗余副本 |
 | `anim` | string | 动画键 |
 | `animDurationMs` | integer | 动画时长 |
+
+> 单敌人战斗时 `bossIndex` 恒为 0，`seq` 与 `enemySeq` 相同。
+> 多敌人时每个敌人各自生成意图，按 `bossIndex` 升序拼接；`intent.items` 的顺序即执行顺序。
 
 示例：
 
@@ -583,10 +590,12 @@ for each switch 指令 in queue（按 seq 升序）:
 | `heal` | 药品生效 | `hpBefore`, `hpAfter` |
 | `rageChange` | 杀气变动 | `side`, `before`, `after`, `reason` |
 | `specialUsesChange` | 特殊次数变动 | `before`, `after` |
-| `skip` | 操作被跳过 | `reason`: `rageZero` \| `break` |
+| `skip` | 操作被跳过 | `reason`: `rageZero` \| `break` \| `defeated`；`bossIndex` |
 | `combo` | 连招触发 | `comboId`, `applyAtSeq` |
-| `breakStart` | Boss 进入破防 | `turn` |
-| `breakEnd` | 破防结束 | `turn` |
+| `breakStart` | Boss 进入破防 | `turn`, `bossIndex` |
+| `breakEnd` | 破防结束 | `turn`, `bossIndex` |
+| `enemyDefeated` | 某个敌人阵亡 | `bossIndex`, `bossId`, `name` |
+| `targetChanged` | 玩家切换攻击目标 | `targetIndex` |
 | `turnEnd` | 回合结束 | `turn` |
 | `battleEnd` | 战斗结束 | `result`: `win` \| `lose` |
 

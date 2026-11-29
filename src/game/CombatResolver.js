@@ -25,11 +25,15 @@ export class CombatResolver {
     }
   }
 
-  resolveBossAction(item, pairedCommand, bonus) {
-    const boss = this.state.boss;
+  bossIndexOf(enemy) {
+    return this.state.enemies.indexOf(enemy);
+  }
+
+  resolveBossAction(enemy, item, pairedCommand, bonus) {
     const player = this.state.player;
     const defense = this.config.battleConfig.defense;
     const blocked = pairedCommand?.kind === 'defend';
+    const bossIndex = this.bossIndexOf(enemy);
 
     if (blocked) {
       const rageCut = round1(item.playerRageCut * defense.bossRageCutScale);
@@ -42,12 +46,18 @@ export class CombatResolver {
       });
 
       const reflected = defense.reflectOriginalCut ? item.playerRageCut : rageCut;
-      const bossRage = this.rageSystem.cutBossRage(reflected);
+      const enemyRage = this.rageSystem.cutBossRage(enemy, reflected);
       this.emit('rageChange', {
         actor: 'player',
         target: 'boss',
-        value: round1(bossRage.after - bossRage.before),
-        meta: { side: 'boss', before: bossRage.before, after: bossRage.after, reason: 'reflect' },
+        value: round1(enemyRage.after - enemyRage.before),
+        meta: {
+          side: 'boss',
+          before: enemyRage.before,
+          after: enemyRage.after,
+          reason: 'reflect',
+          bossIndex,
+        },
       });
 
       const damage = round1(
@@ -67,6 +77,7 @@ export class CombatResolver {
           damageScale: defense.damageScale,
           reflectedRageCut: reflected,
           animDurationMs: item.animDurationMs,
+          bossIndex,
         },
       });
 
@@ -81,10 +92,11 @@ export class CombatResolver {
           hpAfter: player.hp,
           blocked: true,
           animDurationMs: item.animDurationMs,
+          bossIndex,
         },
       });
 
-      if (bossRage.zeroed && !boss.breaking) boss.breakPending = true;
+      if (enemyRage.zeroed && !enemy.breaking) enemy.breakPending = true;
       return { blocked: true, damage };
     }
 
@@ -96,7 +108,7 @@ export class CombatResolver {
       target: 'player',
       sourceOpId: `boss_op_${item.seq}`,
       value: damage,
-      meta: { hpBefore, hpAfter: player.hp, animDurationMs: item.animDurationMs },
+      meta: { hpBefore, hpAfter: player.hp, animDurationMs: item.animDurationMs, bossIndex },
     });
 
     const rage = this.rageSystem.cutPlayerRage(item.playerRageCut);
@@ -104,16 +116,16 @@ export class CombatResolver {
       actor: 'boss',
       target: 'player',
       value: round1(rage.after - rage.before),
-      meta: { side: 'player', before: rage.before, after: rage.after, reason: 'bossAttack' },
+      meta: { side: 'player', before: rage.before, after: rage.after, reason: 'bossAttack', bossIndex },
     });
 
     return { blocked: false, damage };
   }
 
-  resolvePlayerCommand(command, bonus, { defended = false } = {}) {
+  resolvePlayerCommand(command, bonus, { defended = false, target = null } = {}) {
     switch (command.kind) {
       case 'attack':
-        return this.resolveAttack(command, bonus);
+        return this.resolveAttack(command, bonus, target);
       case 'defend':
         this.tickSwitchCooldown();
         return { executed: !defended, blockedAnother: defended };
@@ -126,9 +138,12 @@ export class CombatResolver {
     }
   }
 
-  resolveAttack(command, bonus) {
-    const player = this.state.player;
-    const boss = this.state.boss;
+  resolveAttack(command, bonus, target) {
+    if (!target || target.defeated || target.hp <= 0) {
+      throw new Error('CombatResolver.resolveAttack: 目标不可用');
+    }
+    const boss = target;
+    const bossIndex = this.bossIndexOf(boss);
     const rage = this.rageSystem.payPlayerRage(command.resolved.rageCost);
 
     if (rage.status !== 'paid') {
@@ -179,17 +194,23 @@ export class CombatResolver {
       target: 'boss',
       sourceOpId: command.opId,
       value: damage,
-      meta: { hpBefore, hpAfter: boss.hp, animDurationMs: attack?.animDurationMs ?? 0 },
+      meta: { hpBefore, hpAfter: boss.hp, animDurationMs: attack?.animDurationMs ?? 0, bossIndex },
     });
 
     const cut = round1(command.resolved.bossRageCut + (bonus?.extraBossRageCut ?? 0));
-    const bossRage = this.rageSystem.cutBossRage(cut);
+    const bossRage = this.rageSystem.cutBossRage(boss, cut);
     if (bossRage.before !== bossRage.after) {
       this.emit('rageChange', {
         actor: 'player',
         target: 'boss',
         value: round1(bossRage.after - bossRage.before),
-        meta: { side: 'boss', before: bossRage.before, after: bossRage.after, reason: 'attack' },
+        meta: {
+          side: 'boss',
+          before: bossRage.before,
+          after: bossRage.after,
+          reason: 'attack',
+          bossIndex,
+        },
       });
     }
     if (bossRage.zeroed && !boss.breaking) boss.breakPending = true;

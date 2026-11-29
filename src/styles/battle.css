@@ -1,8 +1,6 @@
 .battle-shell {
   width: 100%;
-  max-width: 1180px;
   min-height: 100vh;
-  margin: 0 auto;
   padding: 20px 18px 28px;
   display: flex;
   flex-direction: column;
@@ -82,14 +80,60 @@
 
 .fighter--player {
   --portrait-w: 210px;
-  left: 2%;
+  left: 33.5%;
   bottom: 0;
+  transform: translateX(-50%);
+}
+
+/* 玩家站位随敌人数量左移：1 人靠右，人越多越往左让位 */
+.battle-arena[data-enemies="2"] .fighter--player {
+  left: 25.5%;
+}
+
+.battle-arena[data-enemies="3"] .fighter--player {
+  left: 17.5%;
 }
 
 .fighter--boss {
   --portrait-w: 280px;
   right: 2%;
   top: 0;
+}
+
+/* ---- 多敌人站位：右侧固定，向左等距排开，所有人的立绘顶边同高 ---- */
+.battle-arena[data-enemies="1"] .fighter--boss {
+  --portrait-w: 280px;
+  left: 80%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+.battle-arena[data-enemies="2"] .fighter--boss {
+  --portrait-w: 240px;
+  width: min(300px, 30%);
+  left: 80%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+.battle-arena[data-enemies="2"] .fighter--boss[data-slot="1"] {
+  left: 62%;
+}
+
+.battle-arena[data-enemies="3"] .fighter--boss {
+  --portrait-w: 200px;
+  width: min(250px, 24%);
+  left: 80%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+.battle-arena[data-enemies="3"] .fighter--boss[data-slot="1"] {
+  left: 62%;
+}
+
+.battle-arena[data-enemies="3"] .fighter--boss[data-slot="2"] {
+  left: 44%;
 }
 
 .fighter__panel {
@@ -102,6 +146,30 @@
 
 .fighter.is-dim {
   opacity: 0.58;
+}
+
+/* 多敌人：点击切换攻击目标，选中者高亮并显示「目标」角标 */
+.fighter--boss {
+  cursor: pointer;
+}
+
+.fighter--boss.is-target .fighter__name {
+  color: var(--gold-soft);
+}
+
+.fighter--boss.is-target .portrait {
+  filter: drop-shadow(0 0 22px rgba(214, 168, 92, 0.55));
+}
+
+.fighter--boss.is-defeated,
+.fighter.is-defeated {
+  opacity: 0.3;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
+.fighter.is-defeated .badge {
+  display: none;
 }
 
 /* 行动方：立绘发光，不再画框 */
@@ -154,6 +222,12 @@
   background: rgba(201, 85, 63, 0.18);
 }
 
+.badge--target {
+  color: #17120e;
+  border-color: var(--gold);
+  background: var(--gold);
+}
+
 .portrait {
   position: relative;
   width: min(100%, var(--portrait-w));
@@ -195,6 +269,7 @@
 }
 
 .portrait__fallback {
+  display: none;
   position: relative;
   z-index: 1;
   font-size: calc(var(--portrait-w) * 0.44);
@@ -203,6 +278,21 @@
   color: rgba(214, 168, 92, 0.38);
   text-shadow: 0 0 36px rgba(214, 168, 92, 0.25);
   user-select: none;
+}
+
+/* 只有资源缺失时才显示“侠 / 敌”占位字 */
+.portrait__fallback.is-visible {
+  display: block;
+}
+
+/* 玩家立绘在立绘框内向下贴底，避免上方留白 */
+.fighter--player .portrait__img {
+  object-position: center bottom;
+}
+
+/* Boss 状态栏上移，贴近立绘底部 */
+.fighter--boss .fighter__panel {
+  margin-top: -30px;
 }
 
 .fighter--boss .portrait {
@@ -476,17 +566,17 @@
   }
 }
 
-/* ---- Boss 意图：贴在立绘上方 ---- */
+/* ---- Boss 意图：居中贴在立绘正上方 ---- */
 .fighter__intent {
-  width: 100%;
+  width: min(100%, var(--portrait-w));
 }
 
 .fighter--boss .fighter__intent .sequence__title {
-  text-align: right;
+  text-align: center;
 }
 
 .fighter--boss .fighter__intent .sequence__list {
-  justify-content: flex-end;
+  justify-content: center;
 }
 
 /* ---- 飘字反馈 ---- */
@@ -559,6 +649,7 @@
 .action-panel {
   display: grid;
   grid-template-columns:
+    minmax(170px, 1.2fr)
     minmax(160px, 1.5fr)
     minmax(84px, 0.8fr)
     minmax(84px, 0.8fr)
@@ -570,6 +661,25 @@
   border-radius: 0;
   background: none;
   box-shadow: none;
+}
+
+/* 最左侧出招表预留位：只占位，后续填当前武器招式 */
+.panel-section--combo {
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 11px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.panel-combo__empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  text-align: center;
 }
 
 .panel-section {
@@ -593,12 +703,21 @@
 }
 
 .panel-slot__title {
-  font-size: 11px;
-  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+  color: var(--gold-soft);
   letter-spacing: 0.08em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 右侧三列没有标题，补出与普通武器标题等高的上边距，保证首行按钮对齐 */
+.panel-section--special,
+.panel-section--item,
+.panel-section--util {
+  padding-top: 24px;
 }
 
 .action-button {

@@ -23,8 +23,26 @@
     align-self: flex-end;
   }
 
+  /* 窄屏改为纵向排列，取消多敌人预览的绝对定位偏移 */
+  .battle-arena[data-enemies="1"] .fighter--boss,
+  .battle-arena[data-enemies="2"] .fighter--boss,
+  .battle-arena[data-enemies="3"] .fighter--boss {
+    --portrait-w: 230px;
+    left: auto;
+    width: 100%;
+    transform: none;
+  }
+
+  .battle-arena[data-enemies="1"] .fighter--player,
+  .battle-arena[data-enemies="2"] .fighter--player,
+  .battle-arena[data-enemies="3"] .fighter--player {
+    left: auto;
+    transform: none;
+  }
+
   .action-panel {
     grid-template-columns:
+      minmax(0, 1.2fr)
       minmax(0, 1.5fr)
       minmax(0, 0.8fr)
       minmax(0, 0.8fr)
@@ -46,6 +64,11 @@
 
   .action-panel {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  /* 窄屏时出招表独占一行，其余操作仍在下方两列排布 */
+  .panel-section--combo {
+    grid-column: 1 / -1;
   }
 
   .fighter--player {

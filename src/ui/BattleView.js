@@ -10,15 +10,20 @@ import { FeedbackLayer } from './FeedbackLayer.js';
 import { GifPlayer } from './anim/GifPlayer.js';
 
 export class BattleView {
-  constructor({ root, config, onKey, onInventory = null }) {
+  constructor({ root, config, onKey, onInventory = null, onTargetSelect = null }) {
     this.root = root;
     this.config = config;
     this.onKey = onKey;
     // 外层提供 onInventory 时复用全局背包；否则退回战斗内自带实例。
     this.onInventory = onInventory;
+    // 点击敌人切换攻击目标，由场景层转发给 BattleModule。
+    this.onTargetSelect = onTargetSelect;
     this.texts = config.ui.texts;
     this.interactive = false;
     this.lastSnapshot = null;
+    // 所有敌人共用同一套渲染组件；下标 0 为主敌人，其余为动态副本。
+    this.enemyUnits = [];
+    this.activeEnemyIndex = 0;
 
     this.weaponMap = new Map(config.weapons.weapons.map((weapon) => [weapon.id, weapon]));
     this.bossMap = new Map(config.bosses.bosses.map((boss) => [boss.id, boss]));
@@ -54,7 +59,7 @@ export class BattleView {
             <span class="battle-turn"></span>
           </div>
         </header>
-        <main class="battle-arena">
+        <main class="battle-arena" data-enemies="1">
           <section class="fighter fighter--player" data-side="player">
             <div class="portrait portrait--player">
               <img class="portrait__img" alt="" />
@@ -70,7 +75,7 @@ export class BattleView {
               <div class="fighter__sequence" data-player-sequence></div>
             </div>
           </section>
-          <section class="fighter fighter--boss" data-side="boss">
+          <section class="fighter fighter--boss" data-side="boss" data-slot="0">
             <div class="fighter__intent" data-boss-sequence></div>
             <div class="portrait portrait--boss">
               <img class="portrait__img" alt="" />
@@ -79,6 +84,7 @@ export class BattleView {
             <div class="fighter__panel">
               <div class="fighter__head">
                 <span class="fighter__name"></span>
+                <span class="badge badge--target hidden" data-boss-target></span>
                 <span class="badge badge--break hidden" data-boss-break></span>
               </div>
               <div class="fighter__bars" data-boss-bars></div>
@@ -99,6 +105,7 @@ export class BattleView {
     `;
 
     this.shell = this.root.querySelector('.battle-shell');
+    this.arena = this.root.querySelector('.battle-arena');
     this.playerEl = this.root.querySelector('[data-side="player"]');
     this.bossEl = this.root.querySelector('[data-side="boss"]');
     this.playerNameEl = this.playerEl.querySelector('.fighter__name');
@@ -173,6 +180,23 @@ export class BattleView {
     this.playerGif = new GifPlayer(this.playerImg);
     this.bossGif = new GifPlayer(this.bossImg);
 
+    // 主敌人复用模板节点，其余敌人由 setEnemyCount 克隆。
+    this.enemyUnits = [
+      {
+        el: this.bossEl,
+        nameEl: this.bossNameEl,
+        breakBadge: this.bossBreakBadge,
+        targetBadge: this.bossEl.querySelector('[data-boss-target]'),
+        img: this.bossImg,
+        intent: this.bossSequence,
+        bars: this.bossBars,
+        buffs: this.bossBuffs,
+        gif: this.bossGif,
+        art: null,
+      },
+    ];
+    this.bindTarget(this.bossEl, 0);
+
     this.inventory = this.onInventory
       ? null
       : new InventoryView({
@@ -183,35 +207,136 @@ export class BattleView {
         });
   }
 
+  // 按数量生成敌人站位副本；下标 0 始终为主敌人模板节点。
+  setEnemyCount(count = 1) {
+    const n = Math.min(3, Math.max(1, Math.floor(Number(count)) || 1));
+    this.arena.dataset.enemies = String(n);
+
+    for (const unit of this.enemyUnits.slice(1)) unit.el.remove();
+    this.enemyUnits = this.enemyUnits.slice(0, 1);
+    this.enemyUnits[0].el.dataset.slot = '0';
+
+    for (let slot = 1; slot < n; slot += 1) {
+      const el = this.bossEl.cloneNode(true);
+      el.classList.add('fighter--boss-clone');
+      el.dataset.slot = String(slot);
+      el.removeAttribute('data-side');
+
+      // 清理主敌人的渲染产物与选择器钩子，避免与副本互相命中。
+      el.querySelector('[data-boss-break]')?.removeAttribute('data-boss-break');
+      const targetBadge = el.querySelector('[data-boss-target]');
+      targetBadge?.removeAttribute('data-boss-target');
+      targetBadge?.classList.add('hidden');
+      const intentContainer = el.querySelector('[data-boss-sequence]');
+      const barsContainer = el.querySelector('[data-boss-bars]');
+      const buffsContainer = el.querySelector('[data-boss-buffs]');
+      intentContainer.removeAttribute('data-boss-sequence');
+      barsContainer.removeAttribute('data-boss-bars');
+      buffsContainer.removeAttribute('data-boss-buffs');
+      intentContainer.replaceChildren();
+      barsContainer.replaceChildren();
+      buffsContainer.replaceChildren();
+
+      const unit = {
+        el,
+        nameEl: el.querySelector('.fighter__name'),
+        breakBadge: el.querySelector('.badge--break'),
+        targetBadge,
+        img: el.querySelector('.portrait__img'),
+        intent: new SequenceBar({
+          container: intentContainer,
+          title: this.t('label.intent', { boss: this.lastSnapshot?.bossName ?? '' }),
+          emptyText: this.texts['label.emptyQueue'],
+        }),
+        bars: new StatusBars({
+          container: barsContainer,
+          labels: { hp: this.texts['boss.hp'], rage: this.texts['boss.rage'] },
+        }),
+        buffs: new BuffBar({
+          container: buffsContainer,
+          title: this.texts['label.buffs'],
+          emptyText: this.texts['label.noBuff'],
+          emptyTooltip: this.texts['tooltip.buffEmpty'],
+          texts: this.texts,
+        }),
+        art: null,
+      };
+      unit.gif = new GifPlayer(unit.img);
+      this.enemyUnits.push(unit);
+      this.bindTarget(el, slot);
+      this.arena.appendChild(el);
+    }
+  }
+
+  // 点击敌人切换攻击目标；由场景层转给 BattleModule 校验阶段。
+  bindTarget(el, index) {
+    el.addEventListener('click', () => {
+      if (!this.lastSnapshot || this.lastSnapshot.result) return;
+      this.onTargetSelect?.(index);
+    });
+  }
+
   render(snapshot) {
     this.lastSnapshot = snapshot;
 
     const playerWeapon = this.weaponMap.get(snapshot.panel.currentOrder[0]);
     this.playerArt = playerWeapon?.art ?? null;
-    const bossConfig = this.bossMap.get(snapshot.bossId);
-    this.bossArt = bossConfig?.art ?? null;
+
+    const enemies = snapshot.enemies ?? [
+      {
+        index: 0,
+        id: snapshot.bossId,
+        name: snapshot.bossName,
+        hp: snapshot.boss.hp,
+        maxHp: snapshot.boss.maxHp,
+        rage: snapshot.boss.rage,
+        maxRage: snapshot.boss.maxRage,
+        breaking: snapshot.boss.breaking,
+        defeated: false,
+      },
+    ];
+    if (enemies.length !== this.enemyUnits.length) {
+      this.setEnemyCount(enemies.length);
+    }
+    this.activeEnemyIndex = snapshot.targetIndex ?? 0;
 
     this.playerNameEl.textContent = this.texts['player.name'];
-    this.bossNameEl.textContent = snapshot.bossName;
     this.turnEl.textContent = this.t('battle.turn', { turn: snapshot.turn });
     this.phaseEl.textContent = this.texts['label.phase'][snapshot.phase] ?? snapshot.phase;
 
     this.playerBars.render(snapshot.player);
-    this.bossBars.render(snapshot.boss);
     this.playerBuffs.render(snapshot.buffs?.player ?? []);
-    this.bossBuffs.render(snapshot.buffs?.boss ?? []);
-
-    const breaking = Boolean(snapshot.boss.breaking);
-    this.bossBreakBadge.classList.toggle('hidden', !breaking);
-    this.bossBreakBadge.textContent = this.texts['status.breaking'];
     this.playerBreakBadge.classList.add('hidden');
 
     // replaySame=false：排布期间频繁重渲染时不打断待机动画。
     if (this.playerArt) this.playerGif.show(this.playerArt.idle, false);
-    if (this.bossArt) this.bossGif.show(breaking ? this.bossArt.break : this.bossArt.idle, false);
+
+    enemies.forEach((enemy, index) => {
+      const unit = this.enemyUnits[index];
+      if (!unit) return;
+      const art = this.bossMap.get(enemy.id)?.art ?? null;
+      unit.art = art;
+
+      unit.nameEl.textContent = enemy.name;
+      unit.intent.title.textContent = this.t('label.intent', { boss: enemy.name });
+      unit.intent.render(this.buildIntentItems(snapshot, index));
+      unit.bars.render(enemy);
+      unit.buffs.render(enemy.defeated ? [] : (snapshot.buffs?.boss ?? []));
+
+      unit.breakBadge.classList.toggle('hidden', !enemy.breaking || enemy.defeated);
+      unit.breakBadge.textContent = this.texts['status.breaking'];
+
+      const isTarget = index === this.activeEnemyIndex && !enemy.defeated;
+      unit.targetBadge.textContent = this.texts['label.target'];
+      unit.targetBadge.classList.toggle('hidden', !isTarget);
+      unit.el.classList.toggle('is-target', isTarget);
+      unit.el.classList.toggle('is-defeated', Boolean(enemy.defeated));
+      unit.el.classList.toggle('is-dim', Boolean(enemy.defeated));
+
+      if (art) unit.gif.show(enemy.breaking ? art.break : art.idle, false);
+    });
 
     this.playerSequence.render(this.buildQueueItems(snapshot));
-    this.bossSequence.render(this.buildIntentItems(snapshot));
     this.actionPanel.render(snapshot);
 
     if (snapshot.result) this.showResult(snapshot.result);
@@ -269,22 +394,25 @@ export class BattleView {
     });
   }
 
-  buildIntentItem(item) {
+  buildIntentItem(item, bossName = '') {
     return {
-      seq: item.seq,
+      seq: item.enemySeq ?? item.seq,
       opId: `boss_op_${item.seq}`,
       glyph: this.texts[`icon.boss.${item.opType}`],
       tone: item.opType,
       tooltip: [
-        this.t('tooltip.bossTitle', { name: item.name }),
+        this.t('tooltip.bossTitle', { boss: bossName || item.bossName || '', name: item.name }),
         this.t('tooltip.damage', { value: toFixed1(item.damage) }),
         this.t('tooltip.playerRageCut', { value: toFixed1(item.playerRageCut) }),
       ].join('\n'),
     };
   }
 
-  buildIntentItems(snapshot) {
-    return (snapshot.intent?.items ?? []).map((item) => this.buildIntentItem(item));
+  buildIntentItems(snapshot, bossIndex = 0) {
+    const bossName = snapshot.enemies?.[bossIndex]?.name ?? snapshot.bossName ?? '';
+    return (snapshot.intent?.items ?? [])
+      .filter((item) => (item.bossIndex ?? 0) === bossIndex)
+      .map((item) => this.buildIntentItem(item, bossName));
   }
 
   setInteractive(interactive) {
@@ -293,44 +421,63 @@ export class BattleView {
     if (this.lastSnapshot) this.actionPanel.render(this.lastSnapshot);
   }
 
-  setActive(side) {
+  setActive(side, bossIndex = null) {
     this.playerEl.classList.toggle('is-active', side === 'player');
-    this.bossEl.classList.toggle('is-active', side === 'boss');
     this.playerEl.classList.toggle('is-dim', side === 'boss');
-    this.bossEl.classList.toggle('is-dim', side === 'player');
+
+    const activeIndex = bossIndex ?? this.activeEnemyIndex ?? 0;
+    this.enemyUnits.forEach((unit, index) => {
+      const isBossActive = side === 'boss' && index === activeIndex;
+      unit.el.classList.toggle('is-active', isBossActive);
+      unit.el.classList.toggle(
+        'is-dim',
+        side === 'player' && !unit.el.classList.contains('is-defeated'),
+      );
+    });
   }
 
-  flash(side) {
-    const el = side === 'player' ? this.playerEl : this.bossEl;
+  unitAt(bossIndex = 0) {
+    return this.enemyUnits[bossIndex] ?? this.enemyUnits[0] ?? null;
+  }
+
+  // 事件若携带 bossIndex 则精确指向行动 / 受击的敌人，否则退回当前锁定目标。
+  eventBossIndex(event) {
+    return event.meta?.bossIndex ?? this.activeEnemyIndex ?? 0;
+  }
+
+  flash(side, bossIndex = 0) {
+    const el = side === 'player' ? this.playerEl : this.unitAt(bossIndex)?.el;
     if (!el) return;
     el.classList.add('is-hit');
-    const previous = this.flashTimers.get(side);
+    const key = side === 'player' ? 'player' : `boss-${bossIndex}`;
+    const previous = this.flashTimers.get(key);
     if (previous) clearTimeout(previous);
     const timer = setTimeout(() => el.classList.remove('is-hit'), 320);
-    this.flashTimers.set(side, timer);
+    this.flashTimers.set(key, timer);
   }
 
-  showHurt(side) {
-    const art = side === 'player' ? this.playerArt : this.bossArt;
-    const gif = side === 'player' ? this.playerGif : this.bossGif;
-    if (!art) return;
+  showHurt(side, bossIndex = 0) {
+    const unit = this.unitAt(bossIndex);
+    const art = side === 'player' ? this.playerArt : unit?.art;
+    const gif = side === 'player' ? this.playerGif : unit?.gif;
+    if (!art || !gif) return;
     gif.show(art.hurt);
     const timer = setTimeout(() => {
-      const snapshot = this.lastSnapshot;
-      if (!snapshot) return;
       if (side === 'boss') {
-        gif.show(snapshot.boss.breaking ? art.break : art.idle);
+        const enemy = this.lastSnapshot?.enemies?.[bossIndex];
+        gif.show(enemy?.breaking ? art.break : art.idle);
       } else {
         gif.show(art.idle);
       }
     }, 600);
-    this.flashTimers.set(`${side}-gif`, timer);
+    this.flashTimers.set(`${side}-gif-${bossIndex}`, timer);
   }
 
-  showAttack(side) {
-    const art = side === 'player' ? this.playerArt : this.bossArt;
-    const gif = side === 'player' ? this.playerGif : this.bossGif;
-    if (art) gif.show(art.attack);
+  showAttack(side, bossIndex = 0) {
+    const unit = this.unitAt(bossIndex);
+    const art = side === 'player' ? this.playerArt : unit?.art;
+    const gif = side === 'player' ? this.playerGif : unit?.gif;
+    if (art && gif) gif.show(art.attack);
   }
 
   applyEvent(event) {
@@ -340,47 +487,67 @@ export class BattleView {
         this.phaseEl.textContent = this.texts['label.phase'].BOSS_INTENT;
         this.setActive(null);
         break;
-      case 'intentRevealed':
-        this.setActive('boss');
+      case 'intentRevealed': {
+        const items = event.meta.items ?? [];
+        this.setActive('boss', items[0]?.bossIndex ?? this.activeEnemyIndex);
         this.phaseEl.textContent = this.texts['label.phase'].PLAYER_PLANNING;
-        this.bossSequence.render(
-          (event.meta.items ?? []).map((item) => this.buildIntentItem(item)),
-        );
+        // 每个敌人只展示自己的意图条目。
+        this.enemyUnits.forEach((unit, index) => {
+          const bossName = unit.nameEl.textContent;
+          unit.intent.render(
+            items
+              .filter((item) => (item.bossIndex ?? 0) === index)
+              .map((item) => this.buildIntentItem(item, bossName)),
+          );
+        });
         break;
-      case 'damage':
-        this.setActive(event.actor);
-        this.showAttack(event.actor);
-        this.showHurt(event.target);
-        this.flash(event.target);
+      }
+      case 'damage': {
+        const bossIndex = this.eventBossIndex(event);
+        this.setActive(event.actor, bossIndex);
+        this.showAttack(event.actor, bossIndex);
+        this.showHurt(event.target, bossIndex);
+        this.flash(event.target, bossIndex);
         this.playerSequence.highlight(event.sourceOpId);
-        this.bossSequence.highlight(event.sourceOpId);
+        this.unitAt(bossIndex)?.intent.highlight(event.sourceOpId);
         if (event.target === 'player') this.playerBars.setHp(event.meta.hpAfter);
-        if (event.target === 'boss') this.bossBars.setHp(event.meta.hpAfter);
+        if (event.target === 'boss') this.unitAt(bossIndex)?.bars.setHp(event.meta.hpAfter);
         this.feedback.toast(`-${toFixed1(event.value)}`, 'damage');
         break;
-      case 'block':
-        this.setActive(event.actor);
-        this.flash(event.target);
-        this.bossSequence.highlight(event.sourceOpId);
+      }
+      case 'block': {
+        const bossIndex = this.eventBossIndex(event);
+        this.setActive(event.actor, bossIndex);
+        this.flash(event.target, bossIndex);
+        this.unitAt(bossIndex)?.intent.highlight(event.sourceOpId);
         this.feedback.toast(this.texts['toast.block'], 'block');
         break;
+      }
       case 'heal':
         if (event.target === 'player') this.playerBars.setHp(event.meta.hpAfter);
         this.playerSequence.highlight(event.sourceOpId);
         this.feedback.toast(`+${toFixed1(event.value)}`, 'heal');
         break;
-      case 'rageChange':
+      case 'rageChange': {
+        const bossIndex = this.eventBossIndex(event);
         if (event.meta.side === 'player') this.playerBars.setRage(event.meta.after);
-        if (event.meta.side === 'boss') this.bossBars.setRage(event.meta.after);
+        if (event.meta.side === 'boss') this.unitAt(bossIndex)?.bars.setRage(event.meta.after);
         break;
-      case 'skip':
+      }
+      case 'skip': {
+        const bossIndex = this.eventBossIndex(event);
         this.playerSequence.highlight(event.sourceOpId);
-        this.bossSequence.highlight(event.sourceOpId);
-        this.feedback.toast(
-          event.meta.reason === 'break' ? this.texts['skip.break'] : this.texts['skip.rageZero'],
-          'skip',
-        );
+        this.unitAt(bossIndex)?.intent.highlight(event.sourceOpId);
+        const reason = event.meta.reason;
+        const text =
+          reason === 'break'
+            ? this.texts['skip.break']
+            : reason === 'defeated'
+              ? this.texts['skip.defeated']
+              : this.texts['skip.rageZero'];
+        this.feedback.toast(text, 'skip');
         break;
+      }
       case 'combo':
         this.feedback.toast(`${event.meta.name} · ${this.texts['combo.trigger']}`, 'combo');
         break;
@@ -388,15 +555,39 @@ export class BattleView {
         this.playerSequence.highlight(event.sourceOpId);
         this.feedback.toast(this.texts['toast.switch'], 'switch');
         break;
-      case 'breakStart':
-        this.bossBreakBadge.classList.remove('hidden');
-        this.bossBreakBadge.textContent = this.texts['status.breaking'];
-        if (this.bossArt) this.bossGif.show(this.bossArt.break);
+      case 'breakStart': {
+        const bossIndex = this.eventBossIndex(event);
+        const unit = this.unitAt(bossIndex);
+        if (unit) {
+          unit.breakBadge.classList.remove('hidden');
+          unit.breakBadge.textContent = this.texts['status.breaking'];
+          if (unit.art) unit.gif.show(unit.art.break);
+        }
         this.feedback.toast(this.texts['status.breaking'], 'break');
         break;
-      case 'breakEnd':
-        this.bossBreakBadge.classList.add('hidden');
-        if (this.bossArt) this.bossGif.show(this.bossArt.idle);
+      }
+      case 'breakEnd': {
+        const unit = this.unitAt(this.eventBossIndex(event));
+        if (unit) {
+          unit.breakBadge.classList.add('hidden');
+          if (unit.art) unit.gif.show(unit.art.idle);
+        }
+        break;
+      }
+      case 'enemyDefeated': {
+        const bossIndex = this.eventBossIndex(event);
+        const unit = this.unitAt(bossIndex);
+        if (unit) {
+          unit.el.classList.remove('is-target', 'is-active');
+          unit.el.classList.add('is-defeated', 'is-dim');
+          unit.targetBadge?.classList.add('hidden');
+          unit.breakBadge.classList.add('hidden');
+        }
+        this.feedback.toast(this.t('toast.enemyDefeated', { name: event.meta.name ?? '' }), 'skip');
+        break;
+      }
+      case 'targetChanged':
+        this.applyTarget(event.meta.targetIndex);
         break;
       case 'turnEnd':
         this.setActive(null);
@@ -407,6 +598,17 @@ export class BattleView {
       default:
         break;
     }
+  }
+
+  // 选中目标的高亮与角标，只改表现，不改数值。
+  applyTarget(targetIndex = 0) {
+    this.activeEnemyIndex = targetIndex;
+    this.enemyUnits.forEach((unit, index) => {
+      const enemy = this.lastSnapshot?.enemies?.[index];
+      const isTarget = index === targetIndex && !enemy?.defeated;
+      unit.targetBadge?.classList.toggle('hidden', !isTarget);
+      unit.el.classList.toggle('is-target', isTarget);
+    });
   }
 
   showResult(result) {

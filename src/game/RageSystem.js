@@ -8,13 +8,15 @@ export class RageSystem {
     this.state = battleState;
   }
 
-  // 回合开始：玩家回满，清零每回合的归零计数与锁定。
+  // 回合开始：玩家回满，清零每回合的归零计数与锁定；每个敌人清零本回合归零标记。
   startTurn() {
     const player = this.state.player;
     player.rage = player.maxRage;
     player.zeroRageRefills = 0;
     player.rageLocked = false;
-    this.state.boss.rageZeroThisTurn = false;
+    for (const enemy of this.state.enemies) {
+      enemy.rageZeroThisTurn = false;
+    }
   }
 
   // 支付攻击耗气。返回 paid / refill / locked 三种结果。
@@ -41,18 +43,17 @@ export class RageSystem {
     return { status: 'locked', before, after: player.rage };
   }
 
-  cutBossRage(amount) {
-    const boss = this.state.boss;
-    const before = boss.rage;
+  cutBossRage(enemy, amount) {
+    const before = enemy.rage;
     if (amount > 0) {
-      boss.rage = round1(Math.max(0, round1(boss.rage - amount)));
+      enemy.rage = round1(Math.max(0, round1(enemy.rage - amount)));
     }
-    const zeroed = boss.rage <= 0;
+    const zeroed = enemy.rage <= 0;
     if (zeroed) {
-      boss.rage = 0;
-      boss.rageZeroThisTurn = true;
+      enemy.rage = 0;
+      enemy.rageZeroThisTurn = true;
     }
-    return { before, after: boss.rage, zeroed };
+    return { before, after: enemy.rage, zeroed };
   }
 
   cutPlayerRage(amount) {
