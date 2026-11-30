@@ -6,6 +6,7 @@
       "name": "小兵 刀",
       "maxHp": 100,
       "maxRage": 30,
+      "maxBlock": 10,
       "art": {
         "idle": "assets/敌人/GIF/小兵/小兵 刀/待机.gif",
         "attack": "assets/敌人/GIF/小兵/小兵 刀/攻击.gif",
@@ -18,8 +19,9 @@
           "hpRange": { "min": 51, "max": 100 },
           "opsPerTurn": { "min": 2, "max": 3 },
           "actionWeights": [
-            { "actionId": "b_slash", "weight": 70 },
-            { "actionId": "b_heavy", "weight": 30 }
+            { "actionId": "b_slash", "weight": 60 },
+            { "actionId": "b_heavy", "weight": 25 },
+            { "actionId": "b_defend", "weight": 15 }
           ],
           "comboIds": []
         },
@@ -29,7 +31,8 @@
           "opsPerTurn": { "min": 2, "max": 3 },
           "actionWeights": [
             { "actionId": "b_slash", "weight": 40 },
-            { "actionId": "b_heavy", "weight": 60 }
+            { "actionId": "b_heavy", "weight": 50 },
+            { "actionId": "b_defend", "weight": 10 }
           ],
           "comboIds": ["combo_boss_double"]
         }
@@ -56,11 +59,99 @@
           "anim": "attack",
           "animDurationMs": 900,
           "hitAtMs": 450
+        },
+        {
+          "id": "b_defend",
+          "name": "格挡",
+          "opType": "defend",
+          "damage": 0,
+          "playerRageCut": 0,
+          "blockGain": 5,
+          "effects": [],
+          "anim": "idle",
+          "animDurationMs": 600
         }
       ],
       "scaling": {
         "hpPerFloor": 0.15,
         "damagePerFloor": 0.1,
+        "ragePerFloor": 0
+      }
+    },
+    {
+      "id": "boss_02",
+      "name": "末影龙",
+      "maxHp": 160,
+      "maxRage": 40,
+      "maxBlock": 20,
+      "art": {
+        "idle": "assets/敌人/GIF/BOSS/末影龙/待机.gif",
+        "attack": "assets/敌人/GIF/BOSS/末影龙/攻击.gif",
+        "hurt": "assets/敌人/GIF/BOSS/末影龙/受击.gif",
+        "break": "assets/敌人/GIF/BOSS/末影龙/受击.gif"
+      },
+      "phases": [
+        {
+          "id": "phase_1",
+          "hpRange": { "min": 81, "max": 160 },
+          "opsPerTurn": { "min": 2, "max": 3 },
+          "actionWeights": [
+            { "actionId": "d_claw", "weight": 55 },
+            { "actionId": "d_breath", "weight": 35 },
+            { "actionId": "d_guard", "weight": 10 }
+          ],
+          "comboIds": []
+        },
+        {
+          "id": "phase_2",
+          "hpRange": { "min": 0, "max": 80 },
+          "opsPerTurn": { "min": 2, "max": 3 },
+          "actionWeights": [
+            { "actionId": "d_claw", "weight": 30 },
+            { "actionId": "d_breath", "weight": 60 },
+            { "actionId": "d_guard", "weight": 10 }
+          ],
+          "comboIds": []
+        }
+      ],
+      "actions": [
+        {
+          "id": "d_claw",
+          "name": "龙爪",
+          "opType": "normal",
+          "damage": 8,
+          "playerRageCut": 1,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 700,
+          "hitAtMs": 350
+        },
+        {
+          "id": "d_breath",
+          "name": "龙息",
+          "opType": "special",
+          "damage": 13,
+          "playerRageCut": 2,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 1100,
+          "hitAtMs": 550
+        },
+        {
+          "id": "d_guard",
+          "name": "格挡",
+          "opType": "defend",
+          "damage": 0,
+          "playerRageCut": 0,
+          "blockGain": 5,
+          "effects": [],
+          "anim": "idle",
+          "animDurationMs": 600
+        }
+      ],
+      "scaling": {
+        "hpPerFloor": 0.18,
+        "damagePerFloor": 0.12,
         "ragePerFloor": 0
       }
     }

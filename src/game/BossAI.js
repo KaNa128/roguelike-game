@@ -43,6 +43,7 @@ export class BossAI {
         opType: action.opType,
         damage: round1(action.damage * this.stateDamageScale()),
         playerRageCut: round1(action.playerRageCut * this.stateRageScale()),
+        blockGain: action.blockGain ?? 0,
         effects: [...(action.effects || [])],
         anim: action.anim,
         animDurationMs: action.animDurationMs,

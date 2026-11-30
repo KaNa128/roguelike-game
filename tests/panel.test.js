@@ -49,8 +49,11 @@ test('入队即快照，切换不影响已入队指令', async () => {
   assertEqual(snapshot.queue[0].resolved.damage, 5, '已入队伤害不变');
 });
 
-test('杀气累计预扣：超过当前杀气不可入队', async () => {
+test('杀气推演：无 Boss 干扰时累计耗气满 10 后不可再入队', async () => {
   const { module } = await createModule();
+  // 清空本回合 Boss 意图，隔离玩家自身的杀气推演。
+  module.engine.battleState.intent = { ...module.engine.battleState.intent, items: [] };
+
   assert(module.enqueue('2.2').ok, '第一次特殊攻击');
   assert(module.enqueue('2.2').ok, '第二次特殊攻击');
   assert(module.enqueue('2.2').ok, '第三次特殊攻击');

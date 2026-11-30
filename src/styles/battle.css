@@ -222,6 +222,12 @@
   background: rgba(201, 85, 63, 0.18);
 }
 
+.badge--block {
+  color: #cfe3f5;
+  border-color: rgba(126, 168, 214, 0.6);
+  background: rgba(126, 168, 214, 0.18);
+}
+
 .badge--target {
   color: #17120e;
   border-color: var(--gold);

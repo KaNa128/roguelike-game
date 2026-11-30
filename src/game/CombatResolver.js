@@ -4,11 +4,12 @@
 import { round1 } from '../utils/math.js';
 
 export class CombatResolver {
-  constructor({ config, battleState, runState, rageSystem, emit }) {
+  constructor({ config, battleState, runState, rageSystem, blockSystem, emit }) {
     this.config = config;
     this.state = battleState;
     this.runState = runState;
     this.rageSystem = rageSystem;
+    this.blockSystem = blockSystem;
     this.emit = emit;
     this.itemsById = new Map(config.items.items.map((item) => [item.id, item]));
     this.attacksById = new Map();
@@ -29,86 +30,39 @@ export class CombatResolver {
     return this.state.enemies.indexOf(enemy);
   }
 
-  resolveBossAction(enemy, item, pairedCommand, bonus) {
+  resolveBossAction(enemy, item, bonus) {
     const player = this.state.player;
-    const defense = this.config.battleConfig.defense;
-    const blocked = pairedCommand?.kind === 'defend';
     const bossIndex = this.bossIndexOf(enemy);
 
-    if (blocked) {
-      const rageCut = round1(item.playerRageCut * defense.bossRageCutScale);
-      const playerRage = this.rageSystem.cutPlayerRage(rageCut);
-      this.emit('rageChange', {
-        actor: 'player',
-        target: 'player',
-        value: round1(playerRage.after - playerRage.before),
-        meta: { side: 'player', before: playerRage.before, after: playerRage.after, reason: 'block' },
-      });
-
-      const reflected = defense.reflectOriginalCut ? item.playerRageCut : rageCut;
-      const enemyRage = this.rageSystem.cutBossRage(enemy, reflected);
-      this.emit('rageChange', {
-        actor: 'player',
+    // 敌人格挡：只增加自身格挡值，不造成伤害、不削玩家杀气。
+    if (item.opType === 'defend') {
+      this.blockSystem.gainEnemyBlock(enemy, item.blockGain ?? 0);
+      this.emit('defendAction', {
+        actor: 'boss',
         target: 'boss',
-        value: round1(enemyRage.after - enemyRage.before),
-        meta: {
-          side: 'boss',
-          before: enemyRage.before,
-          after: enemyRage.after,
-          reason: 'reflect',
-          bossIndex,
-        },
-      });
-
-      const damage = round1(
-        item.damage * defense.damageScale * (bonus?.damageMultiplier ?? 1),
-      );
-      const hpBefore = player.hp;
-      player.hp = round1(Math.max(0, round1(hpBefore - damage)));
-
-      this.emit('block', {
-        actor: 'boss',
-        target: 'player',
         sourceOpId: `boss_op_${item.seq}`,
-        value: damage,
-        meta: {
-          blockedDamage: item.damage,
-          reducedDamage: damage,
-          damageScale: defense.damageScale,
-          reflectedRageCut: reflected,
-          animDurationMs: item.animDurationMs,
-          bossIndex,
-        },
+        meta: { bossIndex, blockGain: item.blockGain ?? 0, animDurationMs: item.animDurationMs },
       });
-
-      // 格挡不再完全免伤：减半后的伤害照常走 damage 事件，UI 与胜负判定复用同一条链路。
-      this.emit('damage', {
-        actor: 'boss',
-        target: 'player',
-        sourceOpId: `boss_op_${item.seq}`,
-        value: damage,
-        meta: {
-          hpBefore,
-          hpAfter: player.hp,
-          blocked: true,
-          animDurationMs: item.animDurationMs,
-          bossIndex,
-        },
-      });
-
-      if (enemyRage.zeroed && !enemy.breaking) enemy.breakPending = true;
-      return { blocked: true, damage };
+      return { defended: true, damage: 0 };
     }
 
     const damage = round1(item.damage * (bonus?.damageMultiplier ?? 1));
+    const { absorbed, hpDamage } = this.blockSystem.absorbPlayer(damage);
     const hpBefore = player.hp;
-    player.hp = round1(Math.max(0, round1(hpBefore - damage)));
+    player.hp = round1(Math.max(0, round1(hpBefore - hpDamage)));
     this.emit('damage', {
       actor: 'boss',
       target: 'player',
       sourceOpId: `boss_op_${item.seq}`,
       value: damage,
-      meta: { hpBefore, hpAfter: player.hp, animDurationMs: item.animDurationMs, bossIndex },
+      meta: {
+        hpBefore,
+        hpAfter: player.hp,
+        absorbed,
+        hpDamage,
+        animDurationMs: item.animDurationMs,
+        bossIndex,
+      },
     });
 
     const rage = this.rageSystem.cutPlayerRage(item.playerRageCut);
@@ -119,16 +73,18 @@ export class CombatResolver {
       meta: { side: 'player', before: rage.before, after: rage.after, reason: 'bossAttack', bossIndex },
     });
 
-    return { blocked: false, damage };
+    return { defended: false, damage };
   }
 
-  resolvePlayerCommand(command, bonus, { defended = false, target = null } = {}) {
+  resolvePlayerCommand(command, bonus, { target = null } = {}) {
     switch (command.kind) {
       case 'attack':
         return this.resolveAttack(command, bonus, target);
-      case 'defend':
+      case 'defend': {
+        const gained = this.blockSystem.gainPlayerBlock();
         this.tickSwitchCooldown();
-        return { executed: !defended, blockedAnother: defended };
+        return { executed: Boolean(gained) };
+      }
       case 'item':
         return this.resolveItem(command);
       case 'switch':
@@ -187,14 +143,22 @@ export class CombatResolver {
 
     const attack = this.attacksById.get(command.sourceId);
     const damage = round1(command.resolved.damage * (bonus?.damageMultiplier ?? 1));
+    const { absorbed, hpDamage } = this.blockSystem.absorbEnemy(boss, damage);
     const hpBefore = boss.hp;
-    boss.hp = round1(Math.max(0, round1(hpBefore - damage)));
+    boss.hp = round1(Math.max(0, round1(hpBefore - hpDamage)));
     this.emit('damage', {
       actor: 'player',
       target: 'boss',
       sourceOpId: command.opId,
       value: damage,
-      meta: { hpBefore, hpAfter: boss.hp, animDurationMs: attack?.animDurationMs ?? 0, bossIndex },
+      meta: {
+        hpBefore,
+        hpAfter: boss.hp,
+        absorbed,
+        hpDamage,
+        animDurationMs: attack?.animDurationMs ?? 0,
+        bossIndex,
+      },
     });
 
     const cut = round1(command.resolved.bossRageCut + (bonus?.extraBossRageCut ?? 0));
@@ -248,9 +212,24 @@ export class CombatResolver {
 
   resolveSwitch(command) {
     const state = this.state;
+    const player = state.player;
     const fromWeaponId = state.panelOrder[0];
     [state.panelOrder[0], state.panelOrder[1]] = [state.panelOrder[1], state.panelOrder[0]];
     state.switchCooldownRemaining = this.config.battleConfig.switch.cooldownOps;
+    state.switchUsedThisTurn = true;
+
+    // 切换视为主动调息：杀气回满并解除本回合归零锁定，但不重置已用的归零回满次数。
+    const before = player.rage;
+    player.rage = player.maxRage;
+    player.rageLocked = false;
+    if (before !== player.rage) {
+      this.emit('rageChange', {
+        actor: 'player',
+        target: 'player',
+        value: round1(player.rage - before),
+        meta: { side: 'player', before, after: player.rage, reason: 'switchRefill' },
+      });
+    }
 
     this.emit('switch', {
       actor: 'player',

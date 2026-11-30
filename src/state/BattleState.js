@@ -24,6 +24,8 @@ export class BattleState {
         maxHp,
         rage: maxRage,
         maxRage,
+        block: 0,
+        maxBlock: bossConfig.maxBlock ?? 0,
         breaking: false,
         breakPending: false,
         rageZeroThisTurn: false,
@@ -45,6 +47,8 @@ export class BattleState {
       maxHp: runState.maxHp,
       rage: playerConfig.maxRage,
       maxRage: playerConfig.maxRage,
+      block: 0,
+      blockUsesRemaining: playerConfig.block.usesPerTurn,
       zeroRageRefills: 0,
       rageLocked: false,
     };
@@ -58,6 +62,8 @@ export class BattleState {
     this.panelOrder = [...runState.normalWeapons];
     this.specialOrder = [...runState.specialWeapons];
     this.switchCooldownRemaining = 0;
+    // 每回合只允许切换一次；撤回只影响预演，不影响已执行记录。
+    this.switchUsedThisTurn = false;
     this.buffs = { player: [], boss: [] }; // 预留: Buff / Debuff 在后续批次接入 EffectSystem
     this.result = null;
   }
