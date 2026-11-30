@@ -3,6 +3,7 @@
 
 const WEAPON_CATEGORIES = ['normal', 'special'];
 const OP_TYPES = ['normal', 'special'];
+const BOSS_OP_TYPES = [...OP_TYPES, 'defend'];
 const OWNERS = ['player', 'boss'];
 const SCOPES = ['global', 'weapon', 'boss'];
 const BREAK_MODES = ['reset', 'ignore'];
@@ -294,6 +295,7 @@ class ConfigValidator {
       this.check(isNonEmptyString(boss.name), `${path}.name`, '必填非空字符串');
       this.check(isNumber(boss.maxHp) && boss.maxHp > 0, `${path}.maxHp`, '必须是正数');
       this.check(isNumber(boss.maxRage) && boss.maxRage > 0, `${path}.maxRage`, '必须是正数');
+      this.check(isNumber(boss.maxBlock) && boss.maxBlock >= 0, `${path}.maxBlock`, '必须 ≥ 0 的数字');
 
       if (this.check(isPlainObject(boss.art), `${path}.art`, '必须是对象')) {
         ['idle', 'attack', 'hurt', 'break'].forEach((key) => {
@@ -322,9 +324,12 @@ class ConfigValidator {
           actionIds.add(action.id);
 
           this.check(isNonEmptyString(action.name), `${actionPath}.name`, '必填非空字符串');
-          this.check(OP_TYPES.includes(action.opType), `${actionPath}.opType`, `必须是 ${OP_TYPES.join(' / ')}`);
+          this.check(BOSS_OP_TYPES.includes(action.opType), `${actionPath}.opType`, `必须是 ${BOSS_OP_TYPES.join(' / ')}`);
           this.check(isNumber(action.damage) && action.damage >= 0, `${actionPath}.damage`, '必须 ≥ 0 的数字');
           this.check(isNumber(action.playerRageCut) && action.playerRageCut >= 0, `${actionPath}.playerRageCut`, '必须 ≥ 0 的数字');
+          if (action.opType === 'defend') {
+            this.check(isNumber(action.blockGain) && action.blockGain >= 0, `${actionPath}.blockGain`, '格挡动作必须提供 ≥ 0 的 blockGain');
+          }
           this.check(isNonEmptyString(action.anim), `${actionPath}.anim`, '必填非空字符串');
           this.check(isInteger(action.animDurationMs) && action.animDurationMs > 0, `${actionPath}.animDurationMs`, '必须是正整数');
           if (action.effects !== undefined) {
@@ -853,6 +858,19 @@ class ConfigValidator {
       this.check(isNumber(root.player.maxHp) && root.player.maxHp > 0, 'battle.config.json.player.maxHp', '必须是正数');
       this.check(isNumber(root.player.maxRage) && root.player.maxRage > 0, 'battle.config.json.player.maxRage', '必须是正数');
 
+      if (this.check(isPlainObject(root.player.block), 'battle.config.json.player.block', '必须是对象')) {
+        this.check(
+          isInteger(root.player.block.usesPerTurn) && root.player.block.usesPerTurn >= 0,
+          'battle.config.json.player.block.usesPerTurn',
+          '必须是非负整数',
+        );
+        this.check(
+          isNumber(root.player.block.gainPerUse) && root.player.block.gainPerUse >= 0,
+          'battle.config.json.player.block.gainPerUse',
+          '必须 ≥ 0 的数字',
+        );
+      }
+
       if (this.check(isPlainObject(root.player.defaultLoadout), 'battle.config.json.player.defaultLoadout', '必须是对象')) {
         this.validateLoadout(root.player.defaultLoadout);
       }
@@ -861,13 +879,6 @@ class ConfigValidator {
         this.check(isNumber(root.player.zeroRage.threshold), 'battle.config.json.player.zeroRage.threshold', '必须是数字');
         this.check(isInteger(root.player.zeroRage.refillPerTurn) && root.player.zeroRage.refillPerTurn >= 1, 'battle.config.json.player.zeroRage.refillPerTurn', '必须是 ≥ 1 的整数');
       }
-    }
-
-    if (this.check(isPlainObject(root.defense), 'battle.config.json.defense', '必须是对象')) {
-      this.check(isNumber(root.defense.rageCost) && root.defense.rageCost >= 0, 'battle.config.json.defense.rageCost', '必须 ≥ 0');
-      this.check(isNumber(root.defense.damageScale) && root.defense.damageScale >= 0 && root.defense.damageScale <= 1, 'battle.config.json.defense.damageScale', '必须在 0 ~ 1');
-      this.check(isNumber(root.defense.bossRageCutScale) && root.defense.bossRageCutScale >= 0 && root.defense.bossRageCutScale <= 1, 'battle.config.json.defense.bossRageCutScale', '必须在 0 ~ 1');
-      this.check(typeof root.defense.reflectOriginalCut === 'boolean', 'battle.config.json.defense.reflectOriginalCut', '必须是布尔值');
     }
 
     if (this.check(isPlainObject(root.switch), 'battle.config.json.switch', '必须是对象')) {

@@ -238,6 +238,7 @@
 | `name` | string | 是 | 显示名 |
 | `maxHp` | number | 是 | 基础血量（缩放前） |
 | `maxRage` | number | 是 | 杀气上限，不随回合回满 |
+| `maxBlock` | integer | 是 | 敌人格挡值上限，每次格挡动作 +5，超过上限不增加 |
 | `art` | BossArtSet | 是 | 含 `break` 破防立绘 |
 | `phases` | Phase[] | 是 | 至少 1 个，按 `hpRange` 覆盖 `[0, maxHp]` |
 | `actions` | BossAction[] | 是 | 该 Boss 所有可用行为 |
@@ -260,9 +261,10 @@
 |---|---|---|---|
 | `id` | string | 是 | 在同一 Boss 内唯一 |
 | `name` | string | 是 | 显示名 |
-| `opType` | `"normal"` \| `"special"` | 是 | 影响玩家防御时的杀气减半与连招匹配 |
-| `damage` | number | 是 | 对玩家伤害 |
-| `playerRageCut` | number | 是 | 对玩家杀气削减，普攻 1.0 / 特殊 2.0 |
+| `opType` | `"normal"` \| `"special"` \| `"defend"` | 是 | 影响玩家防御时的连招匹配；`defend` 表示敌人格挡 |
+| `damage` | number | 是 | 对玩家伤害；`defend` 为 0 |
+| `playerRageCut` | number | 是 | 对玩家杀气削减，普攻 1.0 / 特殊 2.0；`defend` 为 0 |
+| `blockGain` | integer | 否 | 仅 `defend` 使用：每次获得的格挡值，默认 0 |
 | `effects` | string[] | 否 | 命中的 effect id，默认 `[]` |
 | `anim` | string | 是 | `attack` / `break` 等 |
 | `animDurationMs` | integer | 是 | 动画时长 |
@@ -437,8 +439,8 @@ result   = round1(effective)
 
 - `undo` 移除 `items` 最后一项，其余 `seq` 不重排。
 - 新入队项的 `seq = nextSeq`，随后 `nextSeq += 1`。
-- 排布期按已入队攻击的 `rageCost` 累计预扣，累计值超过当前杀气时对应按钮置灰（不允许超发）。
-- 特殊攻击在入队时即校验全局剩余次数，置灰逻辑与结算扣减保持一致。
+- 排布期用当前队列与已公开意图在后台按真实结算顺序推演杀气：候选操作必须在推演中真正被执行才允许入队，会被归零回满或锁定跳过的操作按钮置灰（不再使用累计预扣）。
+- 特殊攻击在推演中按实际执行次数扣减全局剩余次数，次数不足时按钮置灰。
 
 ### 4.4 面板派生 PanelState
 
@@ -459,6 +461,7 @@ for each switch 指令 in queue（按 seq 升序）:
 
 - 因此撤回切换指令后，面板**自动回退**，不额外存状态。
 - `switchCooldownRemaining` 只由**已执行**的切换操作改变，撤回不影响。
+- 每回合只能切换一次，由 `battleState.switchUsedThisTurn` 记录；切换执行时玩家杀气回满并解除归零锁定（不重置本回合已用的归零回满次数）。
 
 示例：
 
@@ -585,8 +588,8 @@ for each switch 指令 in queue（按 seq 升序）:
 | `intentRevealed` | Boss 意图公开 | `items` |
 | `queueChanged` | 队列增删 | `queue` |
 | `switch` | 切换执行 | `fromWeaponId`, `toWeaponId` |
-| `damage` | 造成伤害 | `hpBefore`, `hpAfter` |
-| `block` | 格挡成功，伤害减半 | `blockedDamage`（原始伤害）, `reducedDamage`, `damageScale`, `reflectedRageCut` |
+| `damage` | 造成伤害 | `hpBefore`, `hpAfter`, `absorbed`（格挡值抵消量） |
+| `blockChange` | 格挡值获得或抵消伤害 | `side`, `before`, `after`, `reason`: `gain` \| `absorb`；`bossIndex` |
 | `heal` | 药品生效 | `hpBefore`, `hpAfter` |
 | `rageChange` | 杀气变动 | `side`, `before`, `after`, `reason` |
 | `specialUsesChange` | 特殊次数变动 | `before`, `after` |
@@ -704,10 +707,8 @@ for each switch 指令 in queue（按 seq 升序）:
 | `player.zeroRage.refillPerTurn` | integer | 固定 `1` |
 | `boss.break.skipAllOps` | boolean | 破防回合跳过全部操作 |
 | `boss.break.refillAfterBreak` | boolean | 破防轮空结束后 Boss 杀气回满 |
-| `defense.rageCost` | number | 格挡消耗杀气，固定 `0` |
-| `defense.damageScale` | number | 格挡时受到伤害的乘数，取值 0 ~ 1 |
-| `defense.bossRageCutScale` | number | 格挡时 Boss 削减玩家杀气的乘数 |
-| `defense.reflectOriginalCut` | boolean | 反弹给 Boss 的是否为原始削减量 |
+| `player.block.usesPerTurn` | integer | 玩家每回合格挡次数，当前 `5` |
+| `player.block.gainPerUse` | number | 每次格挡获得的格挡值，当前 `5` |
 | `combo.checkAt` | `"preSettlement"` | 连招判定时点 |
 | `display.decimals` | integer | 固定 1 |
 
@@ -757,7 +758,7 @@ for each switch 指令 in queue（按 seq 升序）:
 7. `combo.pattern` 中玩家 token 只能是 `"normal"` / `"special"`；Boss token 必须是有效 actionId。
 8. `combo.weaponId` / `bossId` 在 `scope` 匹配时必须存在；`weaponId / bossId / unlock.id` 只校验非空字符串，`unlock.id` 的存在性本期不校验（升级树未落地）。
 9. 攻击的 `rageCost / damage / bossRageCut` 非负且最多 1 位小数；`effects.json` 只校验 `id` 唯一。
-10. `battle.config.json` 的 `turn / player / defense / switch / queue / specialUses / combo / panel / display` 字段类型与固定值；`player.defaultLoadout` 两把普通 + 两把特殊武器必须存在且类别匹配。
+10. `battle.config.json` 的 `turn / player / switch / queue / specialUses / combo / panel / display` 字段类型与固定值；`player.defaultLoadout` 两把普通 + 两把特殊武器必须存在且类别匹配。
 11. `panel` 的全部键位（`normalGroup / specialGroup / itemGroup / defendKey / switchKey / undoKey / submitKey`）非空且全局唯一；`specialGroup` 引用特殊武器，`itemGroup.itemId` 为 `null` 或已存在物品。
 12. `map.rows ≥ 3`；`startType = "event"`；`bossType = "boss"`；`1 ≤ columns.min ≤ columns.max`。
 13. `map.nodeTypes[].id` 只能是 `battle / event / chest / shop / boss`，权重为非负整数且总和大于 0，必须包含 `battle`。

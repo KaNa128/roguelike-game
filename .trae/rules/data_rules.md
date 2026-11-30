@@ -103,7 +103,7 @@
 
 约束：
 
-- `battleState`：`bossId`、`bossName`、`enemies[]`（每个敌人独立血量 / 杀气 / 阶段 / 破防）、`targetIndex`（玩家当前攻击目标）、`turn`、`phase`、`phaseId`、`scaling`、`player` 运行时、`specialUses`、`intent`（多敌人拼接的加长意图队列）、`panelOrder`、`specialOrder`、`switchCooldownRemaining`、`buffs`、`result`。
+- `battleState`：`bossId`、`bossName`、`enemies[]`（每个敌人独立血量 / 杀气 / 阶段 / 破防）、`targetIndex`（玩家当前攻击目标）、`turn`、`phase`、`phaseId`、`scaling`、`player` 运行时、`specialUses`、`intent`（多敌人拼接的加长意图队列）、`panelOrder`、`specialOrder`、`switchCooldownRemaining`、`switchUsedThisTurn`、`buffs`、`result`。
 - 两棵树必须分离；`battleState` 可整体丢弃而不影响 `runState`。
 - 场景参数只用于当次跳转，不写入存档；场景结果由 `RunController` 合并进 `runState` 后再存档。
 - 商店购买记录、每栏刷新次数属于当次会话状态，不写入存档；关闭商店即丢弃。

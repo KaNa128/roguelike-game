@@ -15,6 +15,10 @@
     "zeroRage": {
       "threshold": 0,
       "refillPerTurn": 1
+    },
+    "block": {
+      "usesPerTurn": 5,
+      "gainPerUse": 5
     }
   },
   "boss": {
@@ -22,12 +26,6 @@
       "skipAllOps": true,
       "refillAfterBreak": true
     }
-  },
-  "defense": {
-    "rageCost": 0,
-    "damageScale": 0.5,
-    "bossRageCutScale": 0.5,
-    "reflectOriginalCut": true
   },
   "switch": {
     "cooldownOps": 2,

@@ -5,11 +5,13 @@ import { round1 } from '../utils/math.js';
 import { deepClone } from '../utils/deepClone.js';
 import { CommandQueue } from './CommandQueue.js';
 import { RageSystem } from './RageSystem.js';
+import { BlockSystem } from './BlockSystem.js';
 import { ComboSystem } from './ComboSystem.js';
 import { BossAI } from './BossAI.js';
 import { TurnController, buildSettlementOrder } from './TurnController.js';
 import { CombatResolver } from './CombatResolver.js';
 import { derivePanelState } from './PanelState.js';
+import { simulateRage } from './RageForecast.js';
 
 const EMPTY_RESOLVED = {
   damage: 0,
@@ -35,6 +37,11 @@ export class BattleEngine {
 
     this.commandQueue = new CommandQueue();
     this.rageSystem = new RageSystem({ config, battleState });
+    this.blockSystem = new BlockSystem({
+      config,
+      battleState,
+      emit: (type, payload) => this.emit(type, payload),
+    });
     this.comboSystem = new ComboSystem({ combos: config.combos.combos });
     // 每个敌人一个 AI / 回合控制器，缩放按各自站位计算。
     this.turnControllers = bossConfigs.map((bossConfig, index) => {
@@ -48,6 +55,7 @@ export class BattleEngine {
       battleState,
       runState,
       rageSystem: this.rageSystem,
+      blockSystem: this.blockSystem,
       emit: (type, payload) => this.emit(type, payload),
     });
   }
@@ -80,7 +88,9 @@ export class BattleEngine {
   beginTurn() {
     const state = this.battleState;
     state.turn += 1;
+    state.switchUsedThisTurn = false;
     this.rageSystem.startTurn();
+    this.blockSystem.startTurn();
     this.emit('turnStart', { meta: { turn: state.turn } });
 
     state.phase = 'BOSS_INTENT';
@@ -246,7 +256,6 @@ export class BattleEngine {
     const state = this.battleState;
     const intentItems = state.intent?.items ?? [];
     const plan = buildSettlementOrder(intentItems.length, commands.length);
-    const blockedIndices = new Set();
 
     for (const step of plan) {
       if (state.result) break;
@@ -263,13 +272,10 @@ export class BattleEngine {
           });
           continue;
         }
-        const paired = commands[step.index];
-        if (paired?.kind === 'defend') blockedIndices.add(step.index);
-        this.resolver.resolveBossAction(enemy, item, paired, bossBonuses.get(step.index));
+        this.resolver.resolveBossAction(enemy, item, bossBonuses.get(step.index));
       } else {
         const command = commands[step.index];
         this.resolver.resolvePlayerCommand(command, playerBonuses.get(step.index), {
-          defended: blockedIndices.has(step.index),
           target: this.currentTarget(),
         });
       }
@@ -455,13 +461,7 @@ export class BattleEngine {
     const planning = state.phase === 'PLAYER_PLANNING' && !state.result;
     if (!planning) return availability;
 
-    const queued = this.commandQueue.items;
-    const plannedRage = queued
-      .filter((command) => command.kind === 'attack')
-      .reduce((sum, command) => round1(sum + command.resolved.rageCost), 0);
-    const plannedSpecial = queued.filter(
-      (command) => command.kind === 'attack' && command.resolved.consumesSpecialUse,
-    ).length;
+    const queued = this.commandQueue.snapshot();
     const plannedItems = {};
     for (const command of queued) {
       if (command.kind === 'item') {
@@ -469,16 +469,33 @@ export class BattleEngine {
       }
     }
 
+    // 每次候选操作都追加到队尾做一次完整推演：只有推演中「真正被执行」才允许入队。
+    const forecastFor = (commands) => {
+      const target = this.currentTarget();
+      const bonuses = this.comboSystem.matchPlayer(commands, { bossId: target?.id }).bonuses;
+      return simulateRage({
+        config: this.config,
+        player: state.player,
+        enemies: state.enemies,
+        intentItems: state.intent?.items ?? [],
+        commands,
+        playerBonuses: bonuses,
+        targetIndex: state.targetIndex,
+        specialUses: state.specialUses.remaining,
+      });
+    };
+
     const canAttack = (weaponId, attackType) => {
       const weapon = this.weaponsById.get(weaponId);
       if (!weapon) return false;
       const attack = weapon.attacks[attackType];
       if (!attack) return false;
-      if (round1(plannedRage + attack.rageCost) > round1(state.player.rage)) return false;
-      if (attackType === 'special' && weapon.category === 'normal') {
-        if (state.specialUses.remaining - plannedSpecial <= 0) return false;
-      }
-      return true;
+      const candidate = this.buildCommand(
+        { kind: 'attack', weaponId, attackType },
+        `sim:${weaponId}:${attackType}`,
+      );
+      const sim = forecastFor([...queued, candidate]);
+      return sim.executed[queued.length] === true;
     };
 
     for (const group of panel.normalGroup) {
@@ -496,8 +513,10 @@ export class BattleEngine {
     }
 
     const hasSwitchQueued = queued.some((command) => command.kind === 'switch');
-    availability[panel.defendKey] = true;
-    availability[panel.switchKey] = state.switchCooldownRemaining === 0 && !hasSwitchQueued;
+    const queuedDefends = queued.filter((command) => command.kind === 'defend').length;
+    availability[panel.defendKey] = queuedDefends < state.player.blockUsesRemaining;
+    availability[panel.switchKey] =
+      state.switchCooldownRemaining === 0 && !state.switchUsedThisTurn && !hasSwitchQueued;
     availability[panel.undoKey] = queued.length > 0;
     availability[panel.submitKey] = true;
     return availability;
@@ -546,6 +565,8 @@ export class BattleEngine {
         maxHp: state.player.maxHp,
         rage: state.player.rage,
         maxRage: state.player.maxRage,
+        block: state.player.block,
+        blockUsesRemaining: state.player.blockUsesRemaining,
       },
       enemies: state.enemies.map((enemy, index) => ({
         index,
@@ -555,6 +576,8 @@ export class BattleEngine {
         maxHp: enemy.maxHp,
         rage: enemy.rage,
         maxRage: enemy.maxRage,
+        block: enemy.block,
+        maxBlock: enemy.maxBlock,
         breaking: enemy.breaking,
         defeated: enemy.defeated,
       })),
@@ -564,6 +587,8 @@ export class BattleEngine {
         maxHp: target.maxHp,
         rage: target.rage,
         maxRage: target.maxRage,
+        block: target.block,
+        maxBlock: target.maxBlock,
         breaking: target.breaking,
       },
       intent: deepClone(state.intent),
@@ -586,7 +611,32 @@ export class BattleEngine {
         remaining: this.runState.getItemRemaining(item.id),
       })),
       availability: this.getAvailability(),
+      rageForecast: this.getRageForecast(),
       scaling: { ...state.scaling },
+    };
+  }
+
+  // 排布阶段的杀气预演结果，用于 UI 提前展示结算后的剩余杀气。
+  getRageForecast() {
+    const state = this.battleState;
+    if (state.phase !== 'PLAYER_PLANNING' || state.result) return null;
+    const commands = this.commandQueue.snapshot();
+    const target = this.currentTarget();
+    const bonuses = this.comboSystem.matchPlayer(commands, { bossId: target?.id }).bonuses;
+    const sim = simulateRage({
+      config: this.config,
+      player: state.player,
+      enemies: state.enemies,
+      intentItems: state.intent?.items ?? [],
+      commands,
+      playerBonuses: bonuses,
+      targetIndex: state.targetIndex,
+      specialUses: state.specialUses.remaining,
+    });
+    return {
+      playerRage: sim.playerRage,
+      playerRageLocked: sim.playerRageLocked,
+      enemies: sim.enemies,
     };
   }
 }

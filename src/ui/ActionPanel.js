@@ -169,7 +169,13 @@ export class ActionPanel {
       const cooldown = switchCooldownRemaining > 0 ? ` (${switchCooldownRemaining})` : '';
       this.setButtonLabel(this.switchButton, `${this.texts['panel.switch']}${cooldown}`);
     }
-    if (this.defendButton) this.setButtonLabel(this.defendButton, this.texts['panel.defend']);
+    if (this.defendButton) {
+      const queuedDefends = (snapshot.queue ?? []).filter((command) => command.kind === 'defend').length;
+      const uses = snapshot.player?.blockUsesRemaining;
+      const remaining = Number.isFinite(uses) ? Math.max(0, uses - queuedDefends) : null;
+      const suffix = remaining === null ? '' : ` (${remaining})`;
+      this.setButtonLabel(this.defendButton, `${this.texts['panel.defend']}${suffix}`);
+    }
     const undoButton = this.staticButtons.get(panel.undoKey);
     if (undoButton) this.setButtonLabel(undoButton, this.texts['panel.undo']);
     const submitButton = this.staticButtons.get(panel.submitKey);
