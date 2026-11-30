@@ -1,24 +1,44 @@
 // BattleState：单场战斗运行时状态，可整体丢弃而不影响 RunState。
+// 多敌人按站位从左到右排列，各自持有独立血量、杀气、阶段与破防状态。
 
 import { round1 } from '../utils/math.js';
 
 export class BattleState {
-  constructor({ config, bossConfig, runState, scaling }) {
+  constructor({ config, bossConfigs, runState, scaling }) {
+    if (!Array.isArray(bossConfigs) || bossConfigs.length === 0) {
+      throw new Error('BattleState: bossConfigs 不能为空');
+    }
     const floor = Math.max(1, scaling?.floor ?? 1);
-    const hpScale = 1 + bossConfig.scaling.hpPerFloor * (floor - 1);
-    const damageScale = 1 + bossConfig.scaling.damagePerFloor * (floor - 1);
-    const rageScale = 1 + bossConfig.scaling.ragePerFloor * (floor - 1);
-
-    const bossMaxHp = round1(bossConfig.maxHp * hpScale);
-    const bossMaxRage = round1(bossConfig.maxRage * rageScale);
     const playerConfig = config.battleConfig.player;
 
-    this.bossId = bossConfig.id;
-    this.bossName = bossConfig.name;
+    this.enemies = bossConfigs.map((bossConfig) => {
+      const hpScale = 1 + bossConfig.scaling.hpPerFloor * (floor - 1);
+      const damageScale = 1 + bossConfig.scaling.damagePerFloor * (floor - 1);
+      const rageScale = 1 + bossConfig.scaling.ragePerFloor * (floor - 1);
+      const maxHp = round1(bossConfig.maxHp * hpScale);
+      const maxRage = round1(bossConfig.maxRage * rageScale);
+      return {
+        id: bossConfig.id,
+        name: bossConfig.name,
+        hp: maxHp,
+        maxHp,
+        rage: maxRage,
+        maxRage,
+        breaking: false,
+        breakPending: false,
+        rageZeroThisTurn: false,
+        defeated: false,
+        phaseId: bossConfig.phases[0]?.id ?? null,
+        scaling: { floor, damageScale, rageScale },
+      };
+    });
+
+    // 玩家攻击锁定目标；默认最左敌人。
+    this.targetIndex = 0;
     this.turn = 0;
     this.phase = 'BOSS_INTENT';
-    this.phaseId = bossConfig.phases[0]?.id ?? null;
-    this.scaling = { floor, damageScale, rageScale };
+    this.phaseId = this.enemies[0].phaseId;
+    this.scaling = { ...this.enemies[0].scaling };
 
     this.player = {
       hp: runState.hp,
@@ -27,16 +47,6 @@ export class BattleState {
       maxRage: playerConfig.maxRage,
       zeroRageRefills: 0,
       rageLocked: false,
-    };
-
-    this.boss = {
-      hp: bossMaxHp,
-      maxHp: bossMaxHp,
-      rage: bossMaxRage,
-      maxRage: bossMaxRage,
-      breaking: false,
-      breakPending: false,
-      rageZeroThisTurn: false,
     };
 
     this.specialUses = {

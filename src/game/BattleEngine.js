@@ -7,7 +7,7 @@ import { CommandQueue } from './CommandQueue.js';
 import { RageSystem } from './RageSystem.js';
 import { ComboSystem } from './ComboSystem.js';
 import { BossAI } from './BossAI.js';
-import { TurnController } from './TurnController.js';
+import { TurnController, buildSettlementOrder } from './TurnController.js';
 import { CombatResolver } from './CombatResolver.js';
 import { derivePanelState } from './PanelState.js';
 
@@ -20,7 +20,7 @@ const EMPTY_RESOLVED = {
 };
 
 export class BattleEngine {
-  constructor({ config, runState, battleState, bossConfig, rng, bus, onFinish }) {
+  constructor({ config, runState, battleState, bossConfigs, rng, bus, onFinish }) {
     this.config = config;
     this.runState = runState;
     this.battleState = battleState;
@@ -36,12 +36,12 @@ export class BattleEngine {
     this.commandQueue = new CommandQueue();
     this.rageSystem = new RageSystem({ config, battleState });
     this.comboSystem = new ComboSystem({ combos: config.combos.combos });
-    this.bossAI = new BossAI({ bossConfig, config, rng });
-    this.bossAI.setScaling(battleState.scaling);
-    this.turnController = new TurnController({
-      bossAI: this.bossAI,
-      comboSystem: this.comboSystem,
-      bossConfig,
+    // 每个敌人一个 AI / 回合控制器，缩放按各自站位计算。
+    this.turnControllers = bossConfigs.map((bossConfig, index) => {
+      const bossAI = new BossAI({ bossConfig, config, rng });
+      const controller = new TurnController({ bossAI, bossConfig });
+      controller.setScaling(battleState.enemies[index].scaling);
+      return controller;
     });
     this.resolver = new CombatResolver({
       config,
@@ -85,23 +85,92 @@ export class BattleEngine {
 
     state.phase = 'BOSS_INTENT';
 
-    if (state.boss.breakPending) {
-      state.boss.breaking = true;
-      state.boss.breakPending = false;
-      state.phase = 'BREAK_TURN';
-      state.intent = { turn: state.turn, phaseId: null, revealed: true, items: [], cursor: 0 };
-      state.phaseId = null;
-      this.emit('breakStart', { meta: { turn: state.turn } });
-    } else {
-      state.phase = 'BOSS_INTENT';
-      state.intent = this.turnController.generateIntent(state);
-      state.phaseId = state.intent.phaseId;
+    // 逐个敌人处理破防：破防者本回合轮空，其余敌人正常生成意图。
+    state.enemies.forEach((enemy, index) => {
+      if (enemy.defeated) return;
+      if (enemy.breakPending) {
+        enemy.breaking = true;
+        enemy.breakPending = false;
+        this.emit('breakStart', {
+          actor: 'boss',
+          meta: { turn: state.turn, bossIndex: index, bossId: enemy.id },
+        });
+      }
+    });
+
+    state.intent = this.generateIntents();
+    state.phaseId = state.intent.items[0]?.phaseId ?? null;
+    if (state.intent.items.length > 0) {
       this.emit('intentRevealed', {
         meta: { phaseId: state.intent.phaseId, items: deepClone(state.intent.items) },
       });
     }
 
     state.phase = 'PLAYER_PLANNING';
+  }
+
+  // 每个存活敌人各自生成 2~3 条意图，按从左到右拼成一条加长队列。
+  generateIntents() {
+    const state = this.battleState;
+    const items = [];
+    let seq = 0;
+
+    state.enemies.forEach((enemy, index) => {
+      if (enemy.defeated || enemy.breaking) {
+        enemy.phaseId = null;
+        return;
+      }
+      const intent = this.turnControllers[index].generateIntent(state.turn, enemy);
+      enemy.phaseId = intent.phaseId;
+      for (const action of intent.items) {
+        seq += 1;
+        items.push({
+          ...action,
+          seq,
+          enemySeq: action.seq,
+          bossIndex: index,
+          bossName: enemy.name,
+          phaseId: intent.phaseId,
+        });
+      }
+    });
+
+    return {
+      turn: state.turn,
+      phaseId: items[0]?.phaseId ?? null,
+      revealed: true,
+      items,
+      cursor: 0,
+    };
+  }
+
+  // 玩家攻击锁定目标；若目标已阵亡则自动切到最左存活敌人。
+  currentTarget() {
+    const state = this.battleState;
+    let target = state.enemies[state.targetIndex];
+    if (!target || target.defeated || target.hp <= 0) {
+      const nextIndex = state.enemies.findIndex((enemy) => !enemy.defeated && enemy.hp > 0);
+      if (nextIndex >= 0) {
+        state.targetIndex = nextIndex;
+        target = state.enemies[nextIndex];
+      }
+    }
+    return target ?? null;
+  }
+
+  selectTarget(index) {
+    const state = this.battleState;
+    if (state.result || state.phase !== 'PLAYER_PLANNING') {
+      return { ok: false, reason: '当前不在排布阶段' };
+    }
+    const targetIndex = Math.floor(Number(index));
+    const enemy = state.enemies[targetIndex];
+    if (!enemy || enemy.defeated || enemy.hp <= 0) {
+      return { ok: false, reason: '目标不可选' };
+    }
+    state.targetIndex = targetIndex;
+    this.emit('targetChanged', { meta: { targetIndex } });
+    return { ok: true };
   }
 
   submitPlan() {
@@ -114,11 +183,7 @@ export class BattleEngine {
     const commands = this.commandQueue.snapshot();
 
     state.phase = 'PRE_CHECK';
-    const check = this.turnController.preCheck({
-      intent: state.intent,
-      commands,
-      bossId: state.bossId,
-    });
+    const check = this.preCheck(commands);
     for (const combo of check.comboEvents) {
       this.emit('combo', {
         actor: combo.owner,
@@ -144,35 +209,109 @@ export class BattleEngine {
     this.beginTurn();
   }
 
+  // PRE_CHECK：玩家连招按队列判定；每个敌人只用自己的阶段连招，避免跨敌人拼接触发连招。
+  preCheck(commands) {
+    const state = this.battleState;
+    const target = this.currentTarget();
+    const playerResult = this.comboSystem.matchPlayer(commands, {
+      bossId: target?.id,
+    });
+
+    const bossBonuses = new Map();
+    const comboEvents = [...playerResult.events];
+    const groups = new Map();
+    (state.intent?.items ?? []).forEach((item, globalIndex) => {
+      if (!groups.has(item.bossIndex)) groups.set(item.bossIndex, []);
+      groups.get(item.bossIndex).push({ item, globalIndex });
+    });
+
+    for (const [bossIndex, group] of groups) {
+      const enemy = state.enemies[bossIndex];
+      const controller = this.turnControllers[bossIndex];
+      const phase = controller.bossConfig.phases.find((item) => item.id === enemy.phaseId);
+      const result = this.comboSystem.matchBoss(
+        group.map((entry) => entry.item),
+        { bossId: enemy.id, enabledComboIds: phase?.comboIds ?? [] },
+      );
+      for (const [localIndex, bonus] of result.bonuses) {
+        bossBonuses.set(group[localIndex].globalIndex, bonus);
+      }
+      comboEvents.push(...result.events);
+    }
+
+    return { playerBonuses: playerResult.bonuses, bossBonuses, comboEvents };
+  }
+
   settle(commands, playerBonuses, bossBonuses) {
     const state = this.battleState;
     const intentItems = state.intent?.items ?? [];
-    const plan = this.turnController.buildPlan(state.intent, commands);
+    const plan = buildSettlementOrder(intentItems.length, commands.length);
     const blockedIndices = new Set();
 
     for (const step of plan) {
       if (state.result) break;
 
       if (step.actor === 'boss') {
-        // Boss 破防或本回合杀气已归零：剩余操作全部跳过
-        if (state.boss.breaking || state.boss.rageZeroThisTurn) {
+        const item = intentItems[step.index];
+        const enemy = state.enemies[item.bossIndex];
+        // 该敌人已阵亡 / 破防 / 本回合杀气归零：只跳过它自己的条目，其余敌人继续。
+        if (enemy.defeated || enemy.breaking || enemy.rageZeroThisTurn) {
           this.emit('skip', {
             actor: 'boss',
-            sourceOpId: `boss_op_${step.index + 1}`,
-            meta: { reason: 'break' },
+            sourceOpId: `boss_op_${item.seq}`,
+            meta: { reason: enemy.defeated ? 'defeated' : 'break', bossIndex: item.bossIndex },
           });
           continue;
         }
         const paired = commands[step.index];
         if (paired?.kind === 'defend') blockedIndices.add(step.index);
-        this.resolver.resolveBossAction(intentItems[step.index], paired, bossBonuses.get(step.index));
-        this.checkBattleEnd();
+        this.resolver.resolveBossAction(enemy, item, paired, bossBonuses.get(step.index));
       } else {
         const command = commands[step.index];
         this.resolver.resolvePlayerCommand(command, playerBonuses.get(step.index), {
           defended: blockedIndices.has(step.index),
+          target: this.currentTarget(),
         });
-        this.checkBattleEnd();
+      }
+
+      this.afterAction();
+    }
+  }
+
+  // 每次结算后同步敌人阵亡、自动换目标与胜负。
+  afterAction() {
+    const state = this.battleState;
+
+    state.enemies.forEach((enemy, index) => {
+      if (enemy.defeated || enemy.hp > 0) return;
+      enemy.hp = 0;
+      enemy.defeated = true;
+      enemy.breaking = false;
+      enemy.breakPending = false;
+      enemy.rageZeroThisTurn = false;
+      this.emit('enemyDefeated', {
+        actor: 'player',
+        target: 'boss',
+        meta: { bossIndex: index, bossId: enemy.id, name: enemy.name },
+      });
+    });
+
+    if (state.player.hp <= 0) {
+      state.result = 'lose';
+      return;
+    }
+
+    if (state.enemies.every((enemy) => enemy.defeated)) {
+      state.result = 'win';
+      return;
+    }
+
+    const target = state.enemies[state.targetIndex];
+    if (!target || target.defeated) {
+      const nextIndex = state.enemies.findIndex((enemy) => !enemy.defeated);
+      if (nextIndex >= 0 && nextIndex !== state.targetIndex) {
+        state.targetIndex = nextIndex;
+        this.emit('targetChanged', { meta: { targetIndex: nextIndex } });
       }
     }
   }
@@ -181,39 +320,27 @@ export class BattleEngine {
     const state = this.battleState;
     state.phase = 'TURN_END';
 
-    if (state.boss.breaking) {
+    state.enemies.forEach((enemy, index) => {
+      if (enemy.defeated || !enemy.breaking) return;
       if (this.config.battleConfig.boss.break.refillAfterBreak) {
-        const before = state.boss.rage;
-        state.boss.rage = state.boss.maxRage;
+        const before = enemy.rage;
+        enemy.rage = enemy.maxRage;
         this.emit('rageChange', {
           actor: 'boss',
           target: 'boss',
-          value: round1(state.boss.rage - before),
-          meta: { side: 'boss', before, after: state.boss.rage, reason: 'breakRefill' },
+          value: round1(enemy.rage - before),
+          meta: { side: 'boss', before, after: enemy.rage, reason: 'breakRefill', bossIndex: index },
         });
       }
-      state.boss.breaking = false;
-      state.boss.breakPending = false;
-      state.boss.rageZeroThisTurn = false;
-      this.emit('breakEnd', { meta: { turn: state.turn } });
-    }
+      enemy.breaking = false;
+      enemy.breakPending = false;
+      enemy.rageZeroThisTurn = false;
+      this.emit('breakEnd', { actor: 'boss', meta: { turn: state.turn, bossIndex: index } });
+    });
 
     // 预留: Buff / Debuff 计时在 EffectSystem 接入后于此处递减
 
     this.emit('turnEnd', { meta: { turn: state.turn } });
-  }
-
-  checkBattleEnd() {
-    const state = this.battleState;
-    if (state.boss.hp <= 0) {
-      state.result = 'win';
-      return true;
-    }
-    if (state.player.hp <= 0) {
-      state.result = 'lose';
-      return true;
-    }
-    return false;
   }
 
   // ---- 指令入队与面板 -------------------------------------------------
@@ -405,25 +532,39 @@ export class BattleEngine {
 
   getSnapshot() {
     const state = this.battleState;
+    const target = state.enemies[state.targetIndex] ?? state.enemies[0];
     return {
       turn: state.turn,
       phase: state.phase,
-      bossId: state.bossId,
-      bossName: state.bossName,
+      bossId: target.id,
+      bossName: target.name,
       phaseId: state.phaseId,
       result: state.result,
+      targetIndex: state.targetIndex,
       player: {
         hp: state.player.hp,
         maxHp: state.player.maxHp,
         rage: state.player.rage,
         maxRage: state.player.maxRage,
       },
+      enemies: state.enemies.map((enemy, index) => ({
+        index,
+        id: enemy.id,
+        name: enemy.name,
+        hp: enemy.hp,
+        maxHp: enemy.maxHp,
+        rage: enemy.rage,
+        maxRage: enemy.maxRage,
+        breaking: enemy.breaking,
+        defeated: enemy.defeated,
+      })),
+      // 兼容单敌人读法：boss 指向当前锁定目标。
       boss: {
-        hp: state.boss.hp,
-        maxHp: state.boss.maxHp,
-        rage: state.boss.rage,
-        maxRage: state.boss.maxRage,
-        breaking: state.boss.breaking,
+        hp: target.hp,
+        maxHp: target.maxHp,
+        rage: target.rage,
+        maxRage: target.maxRage,
+        breaking: target.breaking,
       },
       intent: deepClone(state.intent),
       queue: this.commandQueue.snapshot(),

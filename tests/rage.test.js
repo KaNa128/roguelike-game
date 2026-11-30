@@ -12,7 +12,7 @@ const config = {
 function makeState(rage = 10) {
   return {
     player: { rage, maxRage: 10, zeroRageRefills: 0, rageLocked: false },
-    boss: { rage: 30, maxRage: 30, rageZeroThisTurn: false, breaking: false },
+    enemies: [{ rage: 30, maxRage: 30, rageZeroThisTurn: false, breaking: false, defeated: false }],
   };
 }
 
@@ -56,14 +56,15 @@ test('回合开始重置杀气与锁定', () => {
 
 test('Boss 杀气损耗永久保留并可归零', () => {
   const state = makeState();
+  const enemy = state.enemies[0];
   const system = new RageSystem({ config, battleState: state });
-  const cut = system.cutBossRage(22);
+  const cut = system.cutBossRage(enemy, 22);
   assertEqual(cut.zeroed, false, '未归零');
-  assertClose(state.boss.rage, 8, '剩余 Boss 杀气');
-  const zero = system.cutBossRage(9);
+  assertClose(enemy.rage, 8, '剩余 Boss 杀气');
+  const zero = system.cutBossRage(enemy, 9);
   assertEqual(zero.zeroed, true, '应归零');
-  assertClose(state.boss.rage, 0, 'Boss 杀气归零');
-  assertEqual(state.boss.rageZeroThisTurn, true, '标记本回合归零');
+  assertClose(enemy.rage, 0, 'Boss 杀气归零');
+  assertEqual(enemy.rageZeroThisTurn, true, '标记本回合归零');
 });
 
 test('round1 收敛一位小数', async () => {

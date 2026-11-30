@@ -1,4 +1,5 @@
-// 回合调度：Boss 意图生成、连招预判、交替结算计划生成。
+// 回合调度：单个敌人的意图生成与缩放；交替结算顺序由纯函数生成。
+// 多敌人时每个敌人各自持有一个 TurnController，由 BattleEngine 统一拼接。
 
 export function buildSettlementOrder(bossCount, playerCount) {
   const order = [];
@@ -18,37 +19,20 @@ export function buildSettlementOrder(bossCount, playerCount) {
 }
 
 export class TurnController {
-  constructor({ bossAI, comboSystem, bossConfig }) {
+  constructor({ bossAI, bossConfig }) {
     this.bossAI = bossAI;
-    this.comboSystem = comboSystem;
     this.bossConfig = bossConfig;
   }
 
-  generateIntent(battleState) {
+  setScaling(scaling) {
+    this.bossAI.setScaling(scaling);
+  }
+
+  generateIntent(turn, enemy) {
     return this.bossAI.createIntent({
-      turn: battleState.turn,
-      hp: battleState.boss.hp,
-      maxHp: battleState.boss.maxHp,
+      turn,
+      hp: enemy.hp,
+      maxHp: enemy.maxHp,
     });
-  }
-
-  // PRE_CHECK：玩家连招按队列判定；Boss 连招仅启用当前阶段 comboIds。
-  preCheck({ intent, commands, bossId }) {
-    const phase = this.bossConfig.phases.find((item) => item.id === intent?.phaseId);
-    const enabledComboIds = phase?.comboIds ?? [];
-    const playerResult = this.comboSystem.matchPlayer(commands, { bossId });
-    const bossResult = this.comboSystem.matchBoss(intent?.items ?? [], {
-      bossId,
-      enabledComboIds,
-    });
-    return {
-      playerBonuses: playerResult.bonuses,
-      bossBonuses: bossResult.bonuses,
-      comboEvents: [...playerResult.events, ...bossResult.events],
-    };
-  }
-
-  buildPlan(intent, commands) {
-    return buildSettlementOrder(intent?.items?.length ?? 0, commands.length);
   }
 }

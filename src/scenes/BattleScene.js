@@ -64,6 +64,8 @@ export function createBattleScene() {
         root: container,
         config: ctx.config,
         onKey: (key) => presenter?.handleKey(key),
+        // 战斗中点击敌人切换攻击目标。
+        onTargetSelect: (index) => presenter?.selectTarget(index),
         // 战斗内背包统一走全局浮层，避免两套背包。
         onInventory: () => ctx.openOverlay('inventory'),
       });
@@ -82,11 +84,16 @@ export function createBattleScene() {
       presenter = new BattlePresenter({ module, view, config: ctx.config });
       module.onResult((payload) => handleResult(payload));
 
+      const enemyCount = Math.min(3, Math.max(1, Number(params.enemies) || 1));
+      view.setEnemyCount(enemyCount);
+
       const input = ctx.getBattleInput({
         nodeId: params.nodeId,
         bossId: params.bossId,
         scaling: params.scaling,
       });
+      // 多敌人：按站位从左到右复制同一个 boss，后续接入不同敌人配置时改为不同 id。
+      if (enemyCount > 1) input.bossIds = Array.from({ length: enemyCount }, () => input.bossId);
       presenter.start(input);
     },
 

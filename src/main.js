@@ -113,6 +113,8 @@ async function boot() {
 
     await manager.start(requested ?? 'home', {
       bossId: query.get('boss') ?? undefined,
+      // 调试用：?enemies=2 / 3 预览多敌人站位，正式战斗默认 1。
+      enemies: query.get('enemies') ?? undefined,
       nodeId: requested ? `debug_${requested}` : undefined,
       nodeType: requested === 'battle' ? 'battle' : undefined,
     });

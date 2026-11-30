@@ -3,14 +3,14 @@
   "bosses": [
     {
       "id": "boss_01",
-      "name": "无名武者",
+      "name": "小兵 刀",
       "maxHp": 100,
       "maxRage": 30,
       "art": {
-        "idle": "assets/gifs/bosses/boss_01_idle.gif",
-        "attack": "assets/gifs/bosses/boss_01_attack.gif",
-        "hurt": "assets/gifs/bosses/boss_01_hurt.gif",
-        "break": "assets/gifs/bosses/boss_01_break.gif"
+        "idle": "assets/敌人/GIF/小兵/小兵 刀/待机.gif",
+        "attack": "assets/敌人/GIF/小兵/小兵 刀/攻击.gif",
+        "hurt": "assets/敌人/GIF/小兵/小兵 刀/受击.gif",
+        "break": "assets/敌人/GIF/小兵/小兵 刀/破防.gif"
       },
       "phases": [
         {

@@ -21,16 +21,21 @@ export class BattleModule {
     this.aborted = false;
   }
 
-  start({ bossId, scaling, playerSavedData }) {
-    if (!bossId) throw new Error('BattleModule.start: bossId 必填');
-    const bossConfig = this.config.bosses.bosses.find((boss) => boss.id === bossId);
-    if (!bossConfig) throw new Error(`BattleModule.start: 未知 bossId：${bossId}`);
+  start({ bossId, bossIds, scaling, playerSavedData }) {
+    // bossIds 优先：多敌人按数组顺序从左到右站位；单敌人沿用 bossId。
+    const ids = Array.isArray(bossIds) && bossIds.length > 0 ? bossIds : [bossId];
+    if (ids.some((id) => !id)) throw new Error('BattleModule.start: bossId / bossIds 必填');
+    const bossConfigs = ids.map((id) => {
+      const bossConfig = this.config.bosses.bosses.find((boss) => boss.id === id);
+      if (!bossConfig) throw new Error(`BattleModule.start: 未知 bossId：${id}`);
+      return bossConfig;
+    });
 
     this.aborted = false;
     this.runState = new RunState({ config: this.config, savedData: playerSavedData ?? null });
     this.battleState = new BattleState({
       config: this.config,
-      bossConfig,
+      bossConfigs,
       runState: this.runState,
       scaling,
     });
@@ -38,7 +43,7 @@ export class BattleModule {
       config: this.config,
       runState: this.runState,
       battleState: this.battleState,
-      bossConfig,
+      bossConfigs,
       rng: this.rng,
       bus: this.bus,
       onFinish: (result, events) => this.finish(result, events),
@@ -85,6 +90,10 @@ export class BattleModule {
 
   undo() {
     return this.engine.undo();
+  }
+
+  selectTarget(index) {
+    return this.engine.selectTarget(index);
   }
 
   submitPlan() {
