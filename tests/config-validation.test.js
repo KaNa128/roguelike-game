@@ -9,7 +9,7 @@ test('全部配置文件均可加载并通过校验', async () => {
   for (const key of keys) assert(config[key], `缺少配置：${key}`);
   validateConfig(config);
   assertEqual(config.weapons.weapons.length, 4, '武器数量');
-  assertEqual(config.bosses.bosses.length, 2, 'Boss 数量');
+  assertEqual(config.bosses.bosses.length, 3, 'Boss 数量');
   assertEqual(config.items.items.length, 1, '药品数量');
 });
 

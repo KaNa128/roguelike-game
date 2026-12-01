@@ -7,9 +7,9 @@
       "category": "normal",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle_alpha.gif",
-        "attack": "assets/gifs/player/player_attack_alpha.gif",
-        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
+        "idle": "assets/角色/单手剑/待机.gif",
+        "attack": "assets/角色/单手剑/攻击.gif",
+        "hurt": "assets/角色/单手剑/受击.gif"
       },
       "attacks": {
         "normal": {
@@ -47,9 +47,9 @@
       "category": "normal",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle_alpha.gif",
-        "attack": "assets/gifs/player/player_attack_alpha.gif",
-        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
+        "idle": "assets/角色/双手剑/待机.gif",
+        "attack": "assets/角色/双手剑/攻击.gif",
+        "hurt": "assets/角色/双手剑/受击.gif"
       },
       "attacks": {
         "normal": {
@@ -87,9 +87,9 @@
       "category": "special",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle_alpha.gif",
-        "attack": "assets/gifs/player/player_attack_alpha.gif",
-        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
+        "idle": "assets/角色/单手剑/待机.gif",
+        "attack": "assets/角色/单手剑/攻击.gif",
+        "hurt": "assets/角色/单手剑/受击.gif"
       },
       "attacks": {
         "normal": {
@@ -115,9 +115,9 @@
       "category": "special",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle_alpha.gif",
-        "attack": "assets/gifs/player/player_attack_alpha.gif",
-        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
+        "idle": "assets/角色/单手剑/待机.gif",
+        "attack": "assets/角色/单手剑/攻击.gif",
+        "hurt": "assets/角色/单手剑/受击.gif"
       },
       "attacks": {
         "normal": {
