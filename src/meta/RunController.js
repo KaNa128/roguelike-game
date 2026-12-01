@@ -25,6 +25,8 @@ export class RunController {
     this.nodeId = null;
     this.runState = null;
     this.map = null;
+    // 记录当前所处场景，刷新页面后据此恢复；战斗不落盘，恢复时重打当前节点。
+    this.lastScene = 'home';
     this.shopSession = null;
     this.openedChests = new Set();
   }
@@ -62,6 +64,9 @@ export class RunController {
       record.map && Array.isArray(record.map.nodes) && Array.isArray(record.map.rows)
         ? deepClone(record.map)
         : generateMap({ floor: this.floor, seed: this.floorSeed, config: this.config });
+    this.lastScene = ['home', 'map', 'battle'].includes(record.lastScene)
+      ? record.lastScene
+      : 'home';
     this.shopSession = null;
     this.openedChests.clear();
     return this.getSnapshot();
@@ -73,9 +78,23 @@ export class RunController {
       floor: this.floor,
       floorSeed: this.floorSeed,
       nodeId: this.nodeId,
+      lastScene: this.lastScene,
       player: this.runState ? this.runState.toSavedData() : null,
       map: this.map ? deepClone(this.map) : null,
     };
+  }
+
+  // 场景切换后调用：记录当前页面并立即写档，保证刷新时能回到同一页。
+  setLastScene(sceneId, params = {}) {
+    const next = ['home', 'map', 'battle'].includes(sceneId) ? sceneId : 'home';
+    if (next === 'battle' && params?.nodeId !== undefined) this.nodeId = params.nodeId;
+    if (next === this.lastScene) return;
+    this.lastScene = next;
+    this.persist();
+  }
+
+  getLastScene() {
+    return this.lastScene;
   }
 
   // 失败只打日志，不阻塞玩法；IndexedDB 不可用时由 SaveManager 抛错并被这里吞掉。
@@ -90,6 +109,7 @@ export class RunController {
     this.runState = null;
     this.map = null;
     this.nodeId = null;
+    this.lastScene = 'home';
     this.floor = 1;
     this.floorSeed = seedFromString(`${this.seed}:1`);
     this.shopSession = null;
