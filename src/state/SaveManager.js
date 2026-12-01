@@ -5,8 +5,11 @@ const DB_NAME = 'wuxia-roguelike';
 const STORE_NAME = 'saves';
 const SLOT_KEY = 'run';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const SAVE_SCHEMA_VERSION = 1;
+
+// 刷新后可以恢复的场景；其余一律回落首页。
+const RESTORABLE_SCENES = ['home', 'map', 'battle'];
 
 export class SaveManager {
   constructor({
@@ -141,12 +144,25 @@ export class SaveManager {
       migrated.saveVersion = 1;
     }
 
+    if (version < 2) {
+      // v2 新增 lastScene：记录刷新前所在场景；旧存档没有该字段，按首页处理。
+      migrated.lastScene = RESTORABLE_SCENES.includes(migrated.lastScene)
+        ? migrated.lastScene
+        : 'home';
+      migrated.saveVersion = 2;
+    }
+
     if (!migrated.player || typeof migrated.player !== 'object') {
       throw new Error('SaveManager.migrate: 存档缺少 player 数据');
     }
     if (!migrated.map || !Array.isArray(migrated.map.nodes) || !Array.isArray(migrated.map.rows)) {
       throw new Error('SaveManager.migrate: 存档缺少地图数据');
     }
+
+    // 兜底：即使存档版本已是最新，也收敛到可恢复的场景枚举。
+    migrated.lastScene = RESTORABLE_SCENES.includes(migrated.lastScene)
+      ? migrated.lastScene
+      : 'home';
 
     return migrated;
   }

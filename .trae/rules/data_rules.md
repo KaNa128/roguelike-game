@@ -82,6 +82,7 @@
 | `floor` | integer | 当前楼层，从 1 开始 |
 | `floorSeed` | integer | 当前层地图种子，升层时重算 |
 | `nodeId` | string \| null | 当前所在节点 |
+| `lastScene` | `'home' \| 'map' \| 'battle'` | 刷新前所在场景；启动时据此恢复页面，缺失或非法时按 `home` 处理 |
 | `player` | object | `RunState.toSavedData()` 输出 |
 | `map` | MapGraph | 当前层地图，必填；缺失时 `SaveManager.migrate` 拒绝读取 |
 
@@ -106,6 +107,7 @@
 - `battleState`：`bossId`、`bossName`、`enemies[]`（每个敌人独立血量 / 杀气 / 阶段 / 破防）、`targetIndex`（玩家当前攻击目标）、`turn`、`phase`、`phaseId`、`scaling`、`player` 运行时、`specialUses`、`intent`（多敌人拼接的加长意图队列）、`panelOrder`、`specialOrder`、`switchCooldownRemaining`、`switchUsedThisTurn`、`buffs`、`result`。
 - 两棵树必须分离；`battleState` 可整体丢弃而不影响 `runState`。
 - 场景参数只用于当次跳转，不写入存档；场景结果由 `RunController` 合并进 `runState` 后再存档。
+- 每次场景切换由 `SceneManager.onChange` 写入 `lastScene` 并落盘：刷新后 `map` 直接回到路线图，`battle` 重打当前节点（战斗内部状态不落盘），`home` 停留首页；浮层与商店会话不恢复。
 - 商店购买记录、每栏刷新次数属于当次会话状态，不写入存档；关闭商店即丢弃。
 - 节点完成、升层、失败清理后必须立即写档。
 - `player` 的 `hp / maxHp / normalWeapons / specialWeapons / items` 为必填，缺失或类型错误时 `RunState.hydrate` 直接抛错；其余字段缺省时补安全初始值。

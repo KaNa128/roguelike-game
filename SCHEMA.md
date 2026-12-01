@@ -1091,10 +1091,12 @@ for each switch 指令 in queue（按 seq 升序）:
 | `savedAt` | integer | 写入时间戳 |
 | `seed` / `floor` / `floorSeed` | integer | 本局种子、楼层、本层种子 |
 | `nodeId` | string \| null | 当前节点 |
+| `lastScene` | `'home' \| 'map' \| 'battle'` | 刷新前所在场景；启动时据此恢复页面，缺失或非法时按 `home` 处理 |
 | `player` | object | `RunState.toSavedData()` 输出（hp / maxHp / 武器 / 药品 / 金币 / 技能点 / 强化 等） |
 | `map` | MapGraph | 当前层地图，必填；缺失时 `SaveManager.migrate` 拒绝读取 |
 
 - 节点完成、战斗写回、事件 / 宝箱 / 商店 / 技能树 / 强化结算后立即写档。
+- 每次场景切换写入 `lastScene`：刷新后 `map` 直接回到路线图，`battle` 重打当前节点（战斗内部状态不落盘），`home` 停留首页。
 - 失败或主动放弃调用 `clear()` 删除存档；商店会话与开箱记录不写入。
 - `saveVersion` 高于客户端支持版本时拒绝读取；`main.js` 捕获后 `console.warn` 并按无存档启动，不覆盖原存档。
 

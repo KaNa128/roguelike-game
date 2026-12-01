@@ -105,19 +105,41 @@ async function boot() {
     shell.setContext(context);
     overlayManager.setContext(context);
 
+    // 每次切场景都记录，刷新后由 runController.lastScene 决定落到哪一页。
+    manager.onChange(({ to, params }) => {
+      runController.setLastScene(to, params);
+    });
+
     // 调试入口：?scene=battle 直接进战斗，?scene=map 直接进路线图。
     const requested = query.get('scene');
     if (requested === 'battle' || requested === 'map') {
       if (!runController.hasRun()) runController.startRun({ floor, seed: debugSeed });
     }
 
-    await manager.start(requested ?? 'home', {
+    // 无调试参数时按存档恢复上次页面：路线图直接回到地图，战斗则重打当前节点。
+    let startScene = requested ?? 'home';
+    let startParams = {
       bossId: query.get('boss') ?? undefined,
       // 调试用：?enemies=2 / 3 预览多敌人站位，正式战斗默认 1。
       enemies: query.get('enemies') ?? undefined,
       nodeId: requested ? `debug_${requested}` : undefined,
       nodeType: requested === 'battle' ? 'battle' : undefined,
-    });
+    };
+
+    if (!requested && runController.hasRun()) {
+      const savedScene = runController.getLastScene();
+      const savedNodeId = runController.nodeId;
+      const savedNodeType = savedNodeId ? runController.findNode(savedNodeId)?.type : null;
+      if (savedScene === 'map') {
+        startScene = 'map';
+        startParams = savedNodeId ? { nodeId: savedNodeId } : {};
+      } else if (savedScene === 'battle' && (savedNodeType === 'battle' || savedNodeType === 'boss')) {
+        startScene = 'battle';
+        startParams = { nodeId: savedNodeId, nodeType: savedNodeType };
+      }
+    }
+
+    await manager.start(startScene, startParams);
 
     // 预留: 供控制台调试与自动化验收使用。
     window.game = { manager, runController, shell, overlayManager, saveManager };
