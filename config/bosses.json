@@ -154,6 +154,83 @@
         "damagePerFloor": 0.12,
         "ragePerFloor": 0
       }
+    },
+    {
+      "id": "boss_03",
+      "name": "奶龙",
+      "maxHp": 220,
+      "maxRage": 45,
+      "maxBlock": 20,
+      "art": {
+        "idle": "assets/敌人/GIF/BOSS/奶龙/待机.gif",
+        "attack": "assets/敌人/GIF/BOSS/奶龙/攻击.gif",
+        "hurt": "assets/敌人/GIF/BOSS/奶龙/受击.gif",
+        "break": "assets/敌人/GIF/BOSS/奶龙/待机.gif"
+      },
+      "phases": [
+        {
+          "id": "phase_1",
+          "hpRange": { "min": 111, "max": 220 },
+          "opsPerTurn": { "min": 2, "max": 3 },
+          "actionWeights": [
+            { "actionId": "n_slash", "weight": 50 },
+            { "actionId": "n_iai", "weight": 40 },
+            { "actionId": "n_guard", "weight": 10 }
+          ],
+          "comboIds": []
+        },
+        {
+          "id": "phase_2",
+          "hpRange": { "min": 0, "max": 110 },
+          "opsPerTurn": { "min": 2, "max": 3 },
+          "actionWeights": [
+            { "actionId": "n_slash", "weight": 30 },
+            { "actionId": "n_iai", "weight": 60 },
+            { "actionId": "n_guard", "weight": 10 }
+          ],
+          "comboIds": []
+        }
+      ],
+      "actions": [
+        {
+          "id": "n_slash",
+          "name": "斩击",
+          "opType": "normal",
+          "damage": 9,
+          "playerRageCut": 1,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 700,
+          "hitAtMs": 350
+        },
+        {
+          "id": "n_iai",
+          "name": "居合",
+          "opType": "special",
+          "damage": 15,
+          "playerRageCut": 2,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 1100,
+          "hitAtMs": 550
+        },
+        {
+          "id": "n_guard",
+          "name": "格挡",
+          "opType": "defend",
+          "damage": 0,
+          "playerRageCut": 0,
+          "blockGain": 5,
+          "effects": [],
+          "anim": "idle",
+          "animDurationMs": 600
+        }
+      ],
+      "scaling": {
+        "hpPerFloor": 0.2,
+        "damagePerFloor": 0.14,
+        "ragePerFloor": 0
+      }
     }
   ]
 }

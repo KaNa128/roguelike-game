@@ -47,6 +47,19 @@ export class BattleView {
     return template;
   }
 
+  // 不同武器的立绘画布留白不同，按素材目录切换缩放规则，保证切换后角色视觉大小一致。
+  applyPlayerArt(art) {
+    this.playerArt = art ?? null;
+    const idle = art?.idle ?? '';
+    const zoomed = idle.includes('/单手剑/');
+    this.playerImg.classList.toggle('is-zoomed', zoomed);
+    this.playerImg.dataset.art = idle.includes('/双手剑/')
+      ? 'two_hand_blade'
+      : idle.includes('/单手剑/')
+        ? 'sword_single'
+        : '';
+  }
+
   build() {
     this.root.innerHTML = `
       <div class="battle-shell">
@@ -287,7 +300,7 @@ export class BattleView {
     this.lastSnapshot = snapshot;
 
     const playerWeapon = this.weaponMap.get(snapshot.panel.currentOrder[0]);
-    this.playerArt = playerWeapon?.art ?? null;
+    this.applyPlayerArt(playerWeapon?.art ?? null);
 
     const enemies = snapshot.enemies ?? [
       {
@@ -595,10 +608,17 @@ export class BattleView {
       case 'combo':
         this.feedback.toast(`${event.meta.name} · ${this.texts['combo.trigger']}`, 'combo');
         break;
-      case 'switch':
+      case 'switch': {
         this.playerSequence.highlight(event.sourceOpId);
         this.feedback.toast(this.texts['toast.switch'], 'switch');
+        // 切换执行后立刻换用新武器的立绘，后续攻击/受击也用新武器动画。
+        const weapon = this.weaponMap.get(event.meta.toWeaponId);
+        if (weapon?.art) {
+          this.applyPlayerArt(weapon.art);
+          this.playerGif.show(weapon.art.idle, false);
+        }
         break;
+      }
       case 'breakStart': {
         const bossIndex = this.eventBossIndex(event);
         const unit = this.unitAt(bossIndex);

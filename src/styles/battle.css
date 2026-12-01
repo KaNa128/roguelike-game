@@ -291,14 +291,25 @@
   display: block;
 }
 
-/* 玩家立绘在立绘框内向下贴底，避免上方留白 */
+/* 单手剑 GIF 画布留白较多，放大角色本体；双手剑立绘已填满画布，保持原尺寸 */
 .fighter--player .portrait__img {
   object-position: center bottom;
 }
 
-/* Boss 状态栏上移，贴近立绘底部 */
+.fighter--player .portrait__img.is-zoomed {
+  transform: scale(2.8);
+  transform-origin: 50% 67%;
+}
+
+/* 双手剑画布更满，按单手剑的实际显示比例放大，并把脚底对齐单手剑 */
+.fighter--player .portrait__img[data-art="two_hand_blade"] {
+  transform: translate(-18.9%, -41.9%) scale(1.473);
+  transform-origin: 0 0;
+}
+
+/* Boss 状态栏贴近立绘底部，但不遮住名称 */
 .fighter--boss .fighter__panel {
-  margin-top: -30px;
+  margin-top: 4px;
 }
 
 .fighter--boss .portrait {
