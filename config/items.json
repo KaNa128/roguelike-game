@@ -1,12 +1,20 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "items": [
-    {
-      "id": "potion_heal",
-      "name": "金创药",
-      "heal": 20,
-      "usesPerBattle": 2,
-      "animDurationMs": 400
-    }
+    { "id": "potion_heal", "name": "金创药", "heal": 20, "usesPerBattle": 2, "animDurationMs": 400 },
+    { "id": "item_ration", "name": "行军粮", "heal": 15, "usesPerBattle": 2, "animDurationMs": 400 },
+    { "id": "item_guishen_tang", "name": "秘药·归神汤", "heal": 20, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 400 },
+    { "id": "item_huichun_san", "name": "秘药·回春散", "heal": 30, "usesPerBattle": 1, "animDurationMs": 400 },
+    { "id": "item_dahuan_dan", "name": "大还丹", "heal": 50, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 400 },
+    { "id": "item_zhanyi_talisman", "name": "战意符", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500 },
+    { "id": "item_tiegu_talisman", "name": "铁骨符", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500 },
+    { "id": "item_menggong_talisman", "name": "猛攻符", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500 },
+    { "id": "item_posha_san", "name": "秘药·破杀散", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500 },
+    { "id": "item_poqi_san", "name": "破气散", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500 },
+    { "id": "item_shixin_pouch", "name": "蚀心毒囊", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500 },
+    { "id": "item_ningshen_san", "name": "凝神散", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500 },
+    { "id": "item_jinzhongzhao", "name": "金钟罩符", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500 },
+    { "id": "item_baoming_dan", "name": "保命丹", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500 },
+    { "id": "item_huifeng_talisman", "name": "回风符", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500 }
   ]
 }

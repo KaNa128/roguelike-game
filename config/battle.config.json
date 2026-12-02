@@ -54,7 +54,8 @@
     ],
     "itemGroup": [
       { "key": "4.1", "itemId": "potion_heal" },
-      { "key": "4.2", "itemId": null }
+      { "key": "4.2", "itemId": "item_ration" },
+      { "key": "4.3", "itemId": "item_huichun_san" }
     ],
     "defendKey": "defend",
     "switchKey": "switch",

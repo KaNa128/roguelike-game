@@ -16,7 +16,11 @@ const SKILL_BRANCHES = ['root', 'red', 'cyan', 'white', 'gold', 'purple'];
 const ROOT_BRANCHES = ['red', 'cyan', 'white', 'gold'];
 const SKILLS_PER_BRANCH = 5;
 const ENHANCE_CATEGORIES = ['normalWeapon', 'specialWeapon', 'item'];
-const SHOP_COLUMN_KINDS = { weapons: 'weapon', items: 'item', enhance: 'enhance' };
+// 商店列允许的商品类型：weapons 只放武器；items 为道具池，可包含道具与各类服务。
+const SHOP_COLUMN_KINDS = {
+  weapons: ['weapon'],
+  items: ['item', 'enhance', 'skillPoint', 'upgradeSkill', 'respec', 'maxRage', 'refreshVoucher'],
+};
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -424,6 +428,9 @@ class ConfigValidator {
       this.check(isNumber(item.heal) && item.heal >= 0, `${path}.heal`, '必须 ≥ 0 的数字');
       this.check(isInteger(item.usesPerBattle) && item.usesPerBattle >= 1, `${path}.usesPerBattle`, '必须 ≥ 1 的整数');
       this.check(isInteger(item.animDurationMs) && item.animDurationMs > 0, `${path}.animDurationMs`, '必须是正整数');
+      if (item.initialCount !== undefined) {
+        this.check(isInteger(item.initialCount) && item.initialCount >= 0, `${path}.initialCount`, '必须是 ≥ 0 的整数');
+      }
     });
   }
 
@@ -709,52 +716,92 @@ class ConfigValidator {
         );
       }
 
+      const allowedKinds = SHOP_COLUMN_KINDS[column.id];
+
+      if (Array.isArray(column.pool)) {
+        // 动态道具池：运行时随机抽 slotCount 件展示，买走一件补一件。
+        if (!this.check(isInteger(column.slotCount) && column.slotCount >= 1, `${path}.slotCount`, '必须是 ≥ 1 的整数')) return;
+        if (!this.check(column.pool.length > 0, `${path}.pool`, '必须是非空数组')) return;
+        this.check(column.slotCount <= column.pool.length, `${path}.slotCount`, '不能大于 pool 长度');
+        column.pool.forEach((offer, offerIndex) => {
+          this.validateShopOffer(offer, `${path}.pool[${offerIndex}]`, allowedKinds, offerIds, true);
+        });
+        return;
+      }
+
       if (!this.check(
         Array.isArray(column.offers) && column.offers.length > 0,
         `${path}.offers`,
         '必须是非空数组',
       )) return;
 
-      const expectedKind = SHOP_COLUMN_KINDS[column.id];
       column.offers.forEach((offer, offerIndex) => {
-        const offerPath = `${path}.offers[${offerIndex}]`;
-        if (!isPlainObject(offer)) {
-          this.fail(offerPath, '必须是对象');
-          return;
-        }
-        if (!this.check(isNonEmptyString(offer.id), `${offerPath}.id`, '必填非空字符串')) return;
-        if (offerIds.has(offer.id)) this.fail(`${offerPath}.id`, `商品 id 重复：${offer.id}`);
-        offerIds.add(offer.id);
-
-        this.check(offer.kind === expectedKind, `${offerPath}.kind`, `必须是 ${expectedKind}`);
-        this.check(isInteger(offer.price) && offer.price >= 0, `${offerPath}.price`, '必须是 ≥ 0 的整数');
-
-        if (offer.kind === 'weapon') {
-          if (this.check(isNonEmptyString(offer.weaponId), `${offerPath}.weaponId`, '武器商品必须提供 weaponId')) {
-            if (!this.weaponsById.has(offer.weaponId)) {
-              this.fail(`${offerPath}.weaponId`, `引用了不存在的武器：${offer.weaponId}`);
-            }
-          }
-        } else if (offer.kind === 'item') {
-          if (this.check(isNonEmptyString(offer.itemId), `${offerPath}.itemId`, '物品商品必须提供 itemId')) {
-            if (!this.itemsById.has(offer.itemId)) {
-              this.fail(`${offerPath}.itemId`, `引用了不存在的物品：${offer.itemId}`);
-            }
-          }
-        } else if (offer.kind === 'enhance') {
-          if (this.check(isNonEmptyString(offer.enhanceCategory), `${offerPath}.enhanceCategory`, '强化商品必须提供 enhanceCategory')) {
-            if (!this.enhanceCategoryIds.has(offer.enhanceCategory)) {
-              this.fail(`${offerPath}.enhanceCategory`, `未知强化类别：${offer.enhanceCategory}`);
-            }
-          }
-          this.check(
-            isInteger(offer.amount) && offer.amount >= 1,
-            `${offerPath}.amount`,
-            '必须是 ≥ 1 的整数',
-          );
-        }
+        this.validateShopOffer(offer, `${path}.offers[${offerIndex}]`, allowedKinds, offerIds, false);
       });
     });
+  }
+
+  validateShopOffer(offer, path, allowedKinds, offerIds, requireName) {
+    if (!isPlainObject(offer)) {
+      this.fail(path, '必须是对象');
+      return;
+    }
+    if (!this.check(isNonEmptyString(offer.id), `${path}.id`, '必填非空字符串')) return;
+    if (offerIds.has(offer.id)) this.fail(`${path}.id`, `商品 id 重复：${offer.id}`);
+    offerIds.add(offer.id);
+
+    if (!this.check(allowedKinds.includes(offer.kind), `${path}.kind`, `必须是 ${allowedKinds.join(' / ')}`)) return;
+    this.check(isInteger(offer.price) && offer.price >= 0, `${path}.price`, '必须是 ≥ 0 的整数');
+    if (requireName) {
+      this.check(isNonEmptyString(offer.name), `${path}.name`, '道具池商品必须提供 name');
+      this.check(isNonEmptyString(offer.category), `${path}.category`, '道具池商品必须提供 category');
+      this.check(isNonEmptyString(offer.effect), `${path}.effect`, '道具池商品必须提供 effect');
+      this.check(isInteger(offer.limit) && offer.limit >= 1, `${path}.limit`, '必须是 ≥ 1 的整数');
+    }
+
+    switch (offer.kind) {
+      case 'weapon':
+        if (this.check(isNonEmptyString(offer.weaponId), `${path}.weaponId`, '武器商品必须提供 weaponId')) {
+          if (!this.weaponsById.has(offer.weaponId)) {
+            this.fail(`${path}.weaponId`, `引用了不存在的武器：${offer.weaponId}`);
+          }
+        }
+        break;
+      case 'item':
+        if (this.check(isNonEmptyString(offer.itemId), `${path}.itemId`, '物品商品必须提供 itemId')) {
+          if (!this.itemsById.has(offer.itemId)) {
+            this.fail(`${path}.itemId`, `引用了不存在的物品：${offer.itemId}`);
+          }
+        }
+        if (offer.mode !== undefined) {
+          this.check(['inventory', 'immediate'].includes(offer.mode), `${path}.mode`, '必须是 inventory / immediate');
+        }
+        break;
+      case 'enhance':
+        if (this.check(isNonEmptyString(offer.enhanceCategory), `${path}.enhanceCategory`, '强化商品必须提供 enhanceCategory')) {
+          if (!this.enhanceCategoryIds.has(offer.enhanceCategory)) {
+            this.fail(`${path}.enhanceCategory`, `未知强化类别：${offer.enhanceCategory}`);
+          }
+        }
+        this.check(isInteger(offer.amount) && offer.amount >= 1, `${path}.amount`, '必须是 ≥ 1 的整数');
+        break;
+      case 'skillPoint':
+      case 'maxRage':
+        this.check(isInteger(offer.amount) && offer.amount >= 1, `${path}.amount`, '必须是 ≥ 1 的整数');
+        break;
+      case 'respec':
+        this.check(
+          typeof offer.refundRate === 'number' && offer.refundRate > 0 && offer.refundRate <= 1,
+          `${path}.refundRate`,
+          '必须是 (0, 1] 的数字',
+        );
+        break;
+      case 'refreshVoucher':
+        this.check(isInteger(offer.count) && offer.count >= 1, `${path}.count`, '必须是 ≥ 1 的整数');
+        break;
+      default:
+        break;
+    }
   }
 
   validateSkills() {

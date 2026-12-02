@@ -17,6 +17,8 @@ export class ShopModal {
   }
 
   offerLabel(offer) {
+    // 道具池商品自带 name（含服务类），优先使用；旧配置没有 name 时按类型兜底。
+    if (offer.name) return offer.name;
     if (offer.kind === 'weapon') {
       const weapon = this.config.weapons.weapons.find((entry) => entry.id === offer.weaponId);
       return weapon?.name ?? offer.weaponId;
@@ -51,58 +53,79 @@ export class ShopModal {
     const grid = document.createElement('div');
     grid.className = 'shop-modal__columns';
 
+    const footer = document.createElement('div');
+    footer.className = 'shop-modal__footer';
+
     for (const column of this.snapshot.columns) {
-      const section = document.createElement('section');
-      section.className = 'shop-modal__column';
-
-      const title = document.createElement('h4');
-      title.textContent = this.texts[column.titleKey] ?? column.id;
-      section.appendChild(title);
-
-      const list = document.createElement('div');
-      list.className = 'shop-modal__offers';
-
+      // 每件商品独占一个位置，商品名直接作为该位置的标题。
       for (const offer of column.offers) {
-        const card = document.createElement('div');
-        card.className = 'shop-offer';
+        const section = document.createElement('section');
+        section.className = 'shop-modal__column';
 
-        const name = document.createElement('span');
-        name.className = 'shop-offer__name';
-        name.textContent = this.offerLabel(offer);
-        card.appendChild(name);
+        const title = document.createElement('h4');
+        title.textContent = this.offerLabel(offer);
+        section.appendChild(title);
+
+        if (offer.category) {
+          const category = document.createElement('p');
+          category.className = 'shop-modal__category';
+          category.textContent = formatText(this.texts, 'overlay.shop.category', {
+            category: offer.category,
+          });
+          section.appendChild(category);
+        }
+
+        if (offer.effect) {
+          const effect = document.createElement('p');
+          effect.className = 'shop-modal__effect';
+          effect.textContent = formatText(this.texts, 'overlay.shop.effect', { effect: offer.effect });
+          section.appendChild(effect);
+        }
+
+        if (Number.isFinite(offer.limit)) {
+          const limit = document.createElement('p');
+          limit.className = 'shop-modal__limit';
+          limit.textContent = formatText(this.texts, 'overlay.shop.limit', {
+            limit: offer.limit,
+            remaining: offer.remaining ?? offer.limit,
+          });
+          section.appendChild(limit);
+        }
 
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'overlay-button';
         const owned = offer.owned;
-        const disabled = offer.purchased || owned || this.snapshot.gold < offer.price;
+        const soldOut = offer.purchased || (offer.remaining ?? 1) <= 0;
+        const disabled = soldOut || owned || this.snapshot.gold < offer.price;
         button.disabled = disabled;
-        button.textContent = offer.purchased
-          ? this.texts['overlay.shop.bought']
+        button.textContent = soldOut
+          ? this.texts['overlay.shop.soldOut']
           : owned
             ? this.texts['overlay.shop.owned']
             : formatText(this.texts, 'overlay.shop.buy', { price: offer.price });
         button.addEventListener('click', () => this.buy(column.id, offer.id));
-        card.appendChild(button);
-        list.appendChild(card);
-      }
+        section.appendChild(button);
 
-      section.appendChild(list);
+        grid.appendChild(section);
+      }
 
       const refresh = document.createElement('button');
       refresh.type = 'button';
       refresh.className = 'overlay-button shop-modal__refresh';
-      refresh.disabled = this.snapshot.gold < column.refreshCost;
-      refresh.textContent = formatText(this.texts, 'overlay.shop.refresh', {
-        price: column.refreshCost,
-      });
+      const free = column.freeRefresh ?? 0;
+      refresh.disabled = free <= 0 && this.snapshot.gold < column.refreshCost;
+      refresh.textContent = free > 0
+        ? this.texts['overlay.shop.refreshFree']
+        : formatText(this.texts, 'overlay.shop.refresh', {
+          price: column.refreshCost,
+        });
       refresh.addEventListener('click', () => this.refresh(column.id));
-      section.appendChild(refresh);
-
-      grid.appendChild(section);
+      footer.appendChild(refresh);
     }
 
     this.container.append(head, grid);
+    if (footer.childElementCount > 0) this.container.appendChild(footer);
   }
 
   buy(columnId, offerId) {
@@ -110,9 +133,12 @@ export class ShopModal {
     if (result.ok) {
       this.snapshot = result.snapshot;
       this.message = null;
+    } else if (result.reason === 'gold') {
+      this.message = this.texts['overlay.shop.noGold'];
+    } else if (result.reason === 'soldOut') {
+      this.message = this.texts['overlay.shop.soldOut'];
     } else {
-      this.message =
-        result.reason === 'gold' ? this.texts['overlay.shop.noGold'] : this.texts['overlay.shop.bought'];
+      this.message = this.texts['overlay.shop.bought'];
     }
     this.render();
   }

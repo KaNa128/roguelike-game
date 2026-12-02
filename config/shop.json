@@ -1,50 +1,34 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "columns": [
-    {
-      "id": "weapons",
-      "titleKey": "overlay.shop.column.weapons",
-      "refresh": { "baseCost": 50, "costStep": 50 },
-      "offers": [
-        { "id": "offer_sword", "kind": "weapon", "weaponId": "sword_single", "price": 40 },
-        { "id": "offer_axe", "kind": "weapon", "weaponId": "axe", "price": 35 },
-        { "id": "offer_bow", "kind": "weapon", "weaponId": "bow", "price": 30 }
-      ]
-    },
     {
       "id": "items",
       "titleKey": "overlay.shop.column.items",
       "refresh": { "baseCost": 30, "costStep": 30 },
-      "offers": [
-        { "id": "offer_potion", "kind": "item", "itemId": "potion_heal", "price": 20 }
-      ]
-    },
-    {
-      "id": "enhance",
-      "titleKey": "overlay.shop.column.enhance",
-      "refresh": { "baseCost": 60, "costStep": 60 },
-      "offers": [
-        {
-          "id": "offer_enh_normal",
-          "kind": "enhance",
-          "enhanceCategory": "normalWeapon",
-          "amount": 1,
-          "price": 50
-        },
-        {
-          "id": "offer_enh_special",
-          "kind": "enhance",
-          "enhanceCategory": "specialWeapon",
-          "amount": 1,
-          "price": 50
-        },
-        {
-          "id": "offer_enh_item",
-          "kind": "enhance",
-          "enhanceCategory": "item",
-          "amount": 1,
-          "price": 50
-        }
+      "slotCount": 3,
+      "pool": [
+        { "id": "offer_potion", "kind": "item", "name": "金创药", "category": "药品", "limit": 2, "effect": "获得 1 次金创药使用次数（本局累计）", "itemId": "potion_heal", "mode": "inventory", "price": 0 },
+        { "id": "offer_ration", "kind": "item", "name": "行军粮", "category": "药品", "limit": 3, "effect": "获得 1 次行军粮使用次数（战斗中使用回复 15 点生命）", "itemId": "item_ration", "mode": "inventory", "price": 0 },
+        { "id": "offer_guishen", "kind": "item", "name": "秘药·归神汤", "category": "药品", "limit": 2, "effect": "立即回复 20 点生命", "itemId": "item_guishen_tang", "mode": "immediate", "price": 0 },
+        { "id": "offer_huichun", "kind": "item", "name": "秘药·回春散", "category": "药品", "limit": 1, "effect": "获得 1 次回春散使用次数（战斗中使用回复 30 点生命）", "itemId": "item_huichun_san", "mode": "inventory", "price": 0 },
+        { "id": "offer_dahuan", "kind": "item", "name": "大还丹", "category": "药品", "limit": 1, "effect": "立即回复 50 点生命", "itemId": "item_dahuan_dan", "mode": "immediate", "price": 0 },
+        { "id": "offer_enh_normal", "kind": "enhance", "name": "通用武器锻材", "category": "强化", "limit": 2, "effect": "普通武器强化次数 +1", "enhanceCategory": "normalWeapon", "amount": 1, "price": 0 },
+        { "id": "offer_enh_special", "kind": "enhance", "name": "精炼锻材", "category": "强化", "limit": 2, "effect": "特殊武器强化次数 +1", "enhanceCategory": "specialWeapon", "amount": 1, "price": 0 },
+        { "id": "offer_wuxing", "kind": "skillPoint", "name": "悟性残页", "category": "技能点", "limit": 1, "effect": "技能点 +1", "amount": 1, "price": 0 },
+        { "id": "offer_michuan", "kind": "upgradeSkill", "name": "秘传书", "category": "技能点", "limit": 2, "effect": "随机使一本已解锁且未满级的技能 +1 级", "price": 0 },
+        { "id": "offer_xisui", "kind": "respec", "name": "洗髓丹", "category": "服务", "limit": 1, "effect": "重置技能树，返还 80% 已花点数（向下取整）", "refundRate": 0.8, "price": 0 },
+        { "id": "offer_amber", "kind": "maxRage", "name": "杀气琥珀", "category": "永久成长", "limit": 1, "effect": "本局杀气上限 +3", "amount": 3, "price": 0 },
+        { "id": "offer_refresh", "kind": "refreshVoucher", "name": "商店刷新券", "category": "服务", "limit": 1, "effect": "免费刷新当前商店 1 次", "count": 1, "price": 0 },
+        { "id": "offer_zhanyi", "kind": "item", "name": "战意符", "category": "战斗消耗", "limit": 1, "effect": "本回合连招伤害 +2", "itemId": "item_zhanyi_talisman", "mode": "inventory", "price": 0 },
+        { "id": "offer_tiegu", "kind": "item", "name": "铁骨符", "category": "战斗消耗", "limit": 1, "effect": "本回合受到伤害 −2", "itemId": "item_tiegu_talisman", "mode": "inventory", "price": 0 },
+        { "id": "offer_menggong", "kind": "item", "name": "猛攻符", "category": "战斗消耗", "limit": 1, "effect": "本回合连招伤害 +1，但受到伤害 +1", "itemId": "item_menggong_talisman", "mode": "inventory", "price": 0 },
+        { "id": "offer_posha", "kind": "item", "name": "秘药·破杀散", "category": "战斗消耗", "limit": 1, "effect": "本回合所有削杀气 +1", "itemId": "item_posha_san", "mode": "inventory", "price": 0 },
+        { "id": "offer_poqi", "kind": "item", "name": "破气散", "category": "战斗消耗", "limit": 1, "effect": "削减敌方 3 点杀气", "itemId": "item_poqi_san", "mode": "inventory", "price": 0 },
+        { "id": "offer_shixin", "kind": "item", "name": "蚀心毒囊", "category": "战斗消耗", "limit": 1, "effect": "敌人受到伤害 +2，持续 3 回合", "itemId": "item_shixin_pouch", "mode": "inventory", "price": 0 },
+        { "id": "offer_ningshen", "kind": "item", "name": "凝神散", "category": "战斗消耗", "limit": 1, "effect": "本场连招消耗杀气 −1（最低 0）", "itemId": "item_ningshen_san", "mode": "inventory", "price": 0 },
+        { "id": "offer_jinzhongzhao", "kind": "item", "name": "金钟罩符", "category": "战斗消耗", "limit": 1, "effect": "本回合受到伤害 −5", "itemId": "item_jinzhongzhao", "mode": "inventory", "price": 0 },
+        { "id": "offer_baoming", "kind": "item", "name": "保命丹", "category": "战斗消耗", "limit": 1, "effect": "每场首次生命归零时保留 1 点生命", "itemId": "item_baoming_dan", "mode": "inventory", "price": 0 },
+        { "id": "offer_huifeng", "kind": "item", "name": "回风符", "category": "战斗消耗", "limit": 1, "effect": "每回合开始的格挡值 +2", "itemId": "item_huifeng_talisman", "mode": "inventory", "price": 0 }
       ]
     }
   ]
