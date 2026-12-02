@@ -29,7 +29,7 @@ export class RunState {
       }
       this.gold = 0;
       this.skillPoints = 0;
-      this.unlockedSkillIds = [];
+      this.skillLevels = {};
       this.enhanceCounts = { ...this.defaultEnhanceCounts };
       this.enhanceLevels = {};
     }
@@ -66,9 +66,21 @@ export class RunState {
     this.items = { ...savedData.items };
     this.gold = Number.isInteger(savedData.gold) ? savedData.gold : 0;
     this.skillPoints = Number.isInteger(savedData.skillPoints) ? savedData.skillPoints : 0;
-    this.unlockedSkillIds = Array.isArray(savedData.unlockedSkillIds)
-      ? [...savedData.unlockedSkillIds]
-      : [];
+    // v2 起用 skillLevels 记录每个技能的等级；v1 的 unlockedSkillIds 视为 1 级迁移。
+    this.skillLevels = {};
+    if (
+      savedData.skillLevels
+      && typeof savedData.skillLevels === 'object'
+      && !Array.isArray(savedData.skillLevels)
+    ) {
+      for (const [skillId, level] of Object.entries(savedData.skillLevels)) {
+        if (Number.isInteger(level) && level > 0) this.skillLevels[skillId] = level;
+      }
+    } else if (Array.isArray(savedData.unlockedSkillIds)) {
+      for (const skillId of savedData.unlockedSkillIds) {
+        if (typeof skillId === 'string') this.skillLevels[skillId] = 1;
+      }
+    }
     this.ownedWeaponIds = Array.isArray(savedData.ownedWeaponIds)
       ? [...savedData.ownedWeaponIds]
       : [...this.normalWeapons, ...this.specialWeapons];
@@ -142,7 +154,7 @@ export class RunState {
       items: this.items,
       gold: this.gold,
       skillPoints: this.skillPoints,
-      unlockedSkillIds: this.unlockedSkillIds,
+      skillLevels: this.skillLevels,
       ownedWeaponIds: this.ownedWeaponIds,
       enhanceCounts: this.enhanceCounts,
       enhanceLevels: this.enhanceLevels,

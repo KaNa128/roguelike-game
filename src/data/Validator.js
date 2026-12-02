@@ -11,7 +11,10 @@ const APPLY_TOS = ['patternLastOp', 'patternAllOps'];
 const UNLOCK_TYPES = ['none', 'upgradeNode'];
 const MAP_NODE_TYPES = ['battle', 'event', 'chest', 'shop', 'boss'];
 const EFFECT_KINDS = ['gold', 'hp', 'skillPoint', 'enhanceCount', 'item'];
-const SKILL_BRANCHES = ['root', 'purple', 'cyan', 'red'];
+const SKILL_BRANCHES = ['root', 'red', 'cyan', 'white', 'gold', 'purple'];
+// 根节点直接连出的四条主分支；紫色是独立分支，不接根节点。
+const ROOT_BRANCHES = ['red', 'cyan', 'white', 'gold'];
+const SKILLS_PER_BRANCH = 5;
 const ENHANCE_CATEGORIES = ['normalWeapon', 'specialWeapon', 'item'];
 const SHOP_COLUMN_KINDS = { weapons: 'weapon', items: 'item', enhance: 'enhance' };
 
@@ -775,12 +778,23 @@ class ConfigValidator {
       skills.set(skill.id, skill);
 
       this.check(isNonEmptyString(skill.name), `${path}.name`, '必填非空字符串');
-      this.check(isNonEmptyString(skill.description), `${path}.description`, '必填非空字符串');
       this.check(SKILL_BRANCHES.includes(skill.branch), `${path}.branch`, `必须是 ${SKILL_BRANCHES.join(' / ')}`);
-      this.check(isInteger(skill.cost) && skill.cost >= 0, `${path}.cost`, '必须是 ≥ 0 的整数');
+      this.check(isInteger(skill.tier) && skill.tier >= 0 && skill.tier <= 5, `${path}.tier`, '必须是 0 ~ 5 的整数');
+      this.check(isInteger(skill.maxLevel) && skill.maxLevel >= 1 && skill.maxLevel <= 3, `${path}.maxLevel`, '必须是 1 ~ 3 的整数');
+      this.check(isInteger(skill.costPerLevel) && skill.costPerLevel >= 0, `${path}.costPerLevel`, '必须是 ≥ 0 的整数');
       this.check(isInteger(skill.row) && skill.row >= 0, `${path}.row`, '必须是 ≥ 0 的整数');
       this.check(isInteger(skill.col) && skill.col >= 0, `${path}.col`, '必须是 ≥ 0 的整数');
       this.check(Array.isArray(skill.prerequisiteIds), `${path}.prerequisiteIds`, '必须是数组');
+      this.check(
+        Array.isArray(skill.levels) && skill.levels.length === skill.maxLevel,
+        `${path}.levels`,
+        '必须是每级一条、长度等于 maxLevel 的数组',
+      );
+      if (Array.isArray(skill.levels)) {
+        skill.levels.forEach((line, levelIndex) => {
+          this.check(isNonEmptyString(line), `${path}.levels[${levelIndex}]`, '必须是非空字符串');
+        });
+      }
     });
 
     root.skills.forEach((skill, index) => {
@@ -802,14 +816,71 @@ class ConfigValidator {
       });
     });
 
-    const roots = root.skills.filter(
-      (skill) => Array.isArray(skill.prerequisiteIds) && skill.prerequisiteIds.length === 0,
-    );
-    this.check(roots.length === 1, 'skills.json.skills', '必须有且仅有一个无前置的根节点');
+    const roots = [...skills.values()].filter((skill) => skill.branch === 'root');
+    this.check(roots.length === 1, 'skills.json.skills', '必须有且仅有一个 branch 为 root 的根节点');
     if (roots.length === 1) {
-      this.check(roots[0].branch === 'root', 'skills.json.skills', '根节点 branch 必须是 root');
-      this.check(roots[0].cost === 0, 'skills.json.skills', '根节点 cost 必须为 0');
+      const rootSkill = roots[0];
+      this.check(
+        Array.isArray(rootSkill.prerequisiteIds) && rootSkill.prerequisiteIds.length === 0,
+        'skills.json.skills',
+        '根节点不能有前置技能',
+      );
+      this.check(rootSkill.maxLevel === 1, 'skills.json.skills', '根节点 maxLevel 必须为 1');
+      this.check(rootSkill.costPerLevel === 0, 'skills.json.skills', '根节点 costPerLevel 必须为 0');
     }
+
+    // 四条主分支：各 5 个技能，T1 接根节点，之后逐级线性前置。
+    ROOT_BRANCHES.forEach((branch) => {
+      const branchSkills = [...skills.values()].filter((skill) => skill.branch === branch);
+      const path = `skills.json.skills(branch=${branch})`;
+      if (!this.check(
+        branchSkills.length === SKILLS_PER_BRANCH,
+        path,
+        `必须有 ${SKILLS_PER_BRANCH} 个技能`,
+      )) return;
+
+      const byTier = branchSkills.sort((a, b) => a.tier - b.tier);
+      this.check(
+        new Set(byTier.map((skill) => skill.tier)).size === SKILLS_PER_BRANCH,
+        path,
+        'tier 必须为 1 ~ 5 且不重复',
+      );
+      byTier.forEach((skill) => {
+        const expected = skill.tier === 1 ? 'skill_root' : byTier[skill.tier - 2]?.id;
+        const actual = Array.isArray(skill.prerequisiteIds) ? skill.prerequisiteIds : [];
+        this.check(
+          actual.length === 1 && actual[0] === expected,
+          `${path}.${skill.id}.prerequisiteIds`,
+          `前置必须是 ${expected}`,
+        );
+      });
+    });
+
+    // 紫色是独立分支：5 个技能，无前置，任意升级。
+    const purple = [...skills.values()].filter((skill) => skill.branch === 'purple');
+    this.check(
+      purple.length === SKILLS_PER_BRANCH,
+      'skills.json.skills(branch=purple)',
+      `必须有 ${SKILLS_PER_BRANCH} 个技能`,
+    );
+    purple.forEach((skill) => {
+      this.check(
+        Array.isArray(skill.prerequisiteIds) && skill.prerequisiteIds.length === 0,
+        `skills.json.skills(branch=purple).${skill.id}.prerequisiteIds`,
+        '紫色分支不能设置前置技能',
+      );
+    });
+
+    // 非根技能统一三级，每级至少消耗 1 点。
+    skills.forEach((skill) => {
+      if (skill.branch === 'root') return;
+      this.check(skill.maxLevel === 3, `skills.json.skills.${skill.id}.maxLevel`, '非根技能 maxLevel 必须为 3');
+      this.check(
+        isInteger(skill.costPerLevel) && skill.costPerLevel >= 1,
+        `skills.json.skills.${skill.id}.costPerLevel`,
+        '非根技能每级消耗必须 ≥ 1',
+      );
+    });
 
     const cycle = this.findSkillCycle(skills);
     if (cycle) this.fail('skills.json.skills', `前置关系存在环：${cycle.join(' → ')}`);

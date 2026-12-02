@@ -5,7 +5,7 @@ const DB_NAME = 'wuxia-roguelike';
 const STORE_NAME = 'saves';
 const SLOT_KEY = 'run';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const SAVE_SCHEMA_VERSION = 1;
 
 // 刷新后可以恢复的场景；其余一律回落首页。
@@ -150,6 +150,20 @@ export class SaveManager {
         ? migrated.lastScene
         : 'home';
       migrated.saveVersion = 2;
+    }
+
+    if (version < 3) {
+      // v3：技能由「已点亮 id 列表」改为「技能等级表」，旧记录按 1 级迁移。
+      const player = migrated.player;
+      if (player && typeof player === 'object' && !player.skillLevels) {
+        const levels = {};
+        const unlocked = Array.isArray(player.unlockedSkillIds) ? player.unlockedSkillIds : [];
+        for (const skillId of unlocked) {
+          if (typeof skillId === 'string') levels[skillId] = 1;
+        }
+        player.skillLevels = levels;
+      }
+      migrated.saveVersion = 3;
     }
 
     if (!migrated.player || typeof migrated.player !== 'object') {

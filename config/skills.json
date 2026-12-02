@@ -1,105 +1,423 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "skills": [
     {
       "id": "skill_root",
       "name": "内息根基",
       "branch": "root",
-      "cost": 0,
+      "tier": 0,
+      "maxLevel": 1,
+      "costPerLevel": 0,
       "row": 0,
-      "col": 1,
+      "col": 2,
       "prerequisiteIds": [],
-      "description": "武学之始，点亮后开启三条分支。"
+      "levels": [
+        "武学之始，点亮后开启红 / 青 / 白 / 金四条分支。"
+      ]
     },
     {
-      "id": "skill_purple_1",
-      "name": "紫气东来",
-      "branch": "purple",
-      "cost": 1,
+      "id": "red_duanhun",
+      "name": "断魂心法",
+      "branch": "red",
+      "tier": 1,
+      "maxLevel": 3,
+      "costPerLevel": 1,
       "row": 1,
       "col": 0,
       "prerequisiteIds": ["skill_root"],
-      "description": "攻击力小幅提升（预留）。"
+      "levels": [
+        "首段连招伤害 +8。",
+        "首段连招伤害 +12。",
+        "首段连招伤害 +16。"
+      ]
     },
     {
-      "id": "skill_purple_2",
-      "name": "紫电清霜",
-      "branch": "purple",
-      "cost": 2,
+      "id": "red_zhuiming",
+      "name": "追命心法",
+      "branch": "red",
+      "tier": 2,
+      "maxLevel": 3,
+      "costPerLevel": 1,
       "row": 2,
       "col": 0,
-      "prerequisiteIds": ["skill_purple_1"],
-      "description": "连招伤害提升（预留）。"
+      "prerequisiteIds": ["red_duanhun"],
+      "levels": [
+        "每回合第 2 段连招伤害 +10。",
+        "每回合第 2 段连招伤害 +15。",
+        "每回合第 2 段连招伤害 +20。"
+      ]
     },
     {
-      "id": "skill_purple_3",
-      "name": "紫府归元",
-      "branch": "purple",
-      "cost": 3,
+      "id": "red_xingyun",
+      "name": "行云流水",
+      "branch": "red",
+      "tier": 3,
+      "maxLevel": 3,
+      "costPerLevel": 1,
       "row": 3,
       "col": 0,
-      "prerequisiteIds": ["skill_purple_2"],
-      "description": "气血上限提升（预留）。"
+      "prerequisiteIds": ["red_zhuiming"],
+      "levels": [
+        "连招命中获 1 层「锋芒」：本回合后续连招伤害 +2/层，最多 3 层，回合结束清空。",
+        "「锋芒」每层使后续连招伤害 +3，最多 3 层。",
+        "「锋芒」每层使后续连招伤害 +4，最多 3 层。"
+      ]
     },
     {
-      "id": "skill_cyan_1",
-      "name": "青锋初现",
+      "id": "red_jueying",
+      "name": "绝影心法",
+      "branch": "red",
+      "tier": 4,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 4,
+      "col": 0,
+      "prerequisiteIds": ["red_xingyun"],
+      "levels": [
+        "一回合打满 3 段连招后，下回合首段伤害 +20。",
+        "一回合打满 3 段连招后，下回合首段伤害 +30。",
+        "一回合打满 3 段连招后，下回合首段伤害 +40。"
+      ]
+    },
+    {
+      "id": "red_wujin",
+      "name": "无尽新生",
+      "branch": "red",
+      "tier": 5,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 5,
+      "col": 0,
+      "prerequisiteIds": ["red_jueying"],
+      "levels": [
+        "每次连招命中 +2 杀气；本回合切换过武器额外 +2。",
+        "每次连招命中 +3 杀气；本回合切换过武器额外 +2。",
+        "每次连招命中 +4 杀气；本回合切换过武器额外 +2。"
+      ]
+    },
+
+    {
+      "id": "cyan_xiaoqi",
+      "name": "削气心法",
       "branch": "cyan",
-      "cost": 1,
+      "tier": 1,
+      "maxLevel": 3,
+      "costPerLevel": 1,
       "row": 1,
       "col": 1,
       "prerequisiteIds": ["skill_root"],
-      "description": "杀气上限提升（预留）。"
+      "levels": [
+        "所有削杀气效果 +10。",
+        "所有削杀气效果 +15。",
+        "所有削杀气效果 +20。"
+      ]
     },
     {
-      "id": "skill_cyan_2",
-      "name": "青莲剑歌",
+      "id": "cyan_liejia",
+      "name": "裂甲心法",
       "branch": "cyan",
-      "cost": 2,
+      "tier": 2,
+      "maxLevel": 3,
+      "costPerLevel": 1,
       "row": 2,
       "col": 1,
-      "prerequisiteIds": ["skill_cyan_1"],
-      "description": "特殊攻击次数增加（预留）。"
+      "prerequisiteIds": ["cyan_xiaoqi"],
+      "levels": [
+        "对杀气低于上限 50% 的敌人伤害 +8。",
+        "对杀气低于上限 50% 的敌人伤害 +12。",
+        "对杀气低于上限 50% 的敌人伤害 +16。"
+      ]
     },
     {
-      "id": "skill_cyan_3",
-      "name": "沧海一粟",
+      "id": "cyan_kusan",
+      "name": "杀气溃散",
       "branch": "cyan",
-      "cost": 3,
+      "tier": 3,
+      "maxLevel": 3,
+      "costPerLevel": 1,
       "row": 3,
       "col": 1,
-      "prerequisiteIds": ["skill_cyan_2"],
-      "description": "防御效果提升（预留）。"
+      "prerequisiteIds": ["cyan_liejia"],
+      "levels": [
+        "削气命中叠加 1 层「杀气紊乱」：其杀气回复 −10，持续 2 回合，每回合最多 1 次。",
+        "「杀气紊乱」使其杀气回复 −15。",
+        "「杀气紊乱」使其杀气回复 −20。"
+      ]
     },
     {
-      "id": "skill_red_1",
-      "name": "赤焰燃心",
-      "branch": "red",
-      "cost": 1,
+      "id": "cyan_pozhen",
+      "name": "破阵心法",
+      "branch": "cyan",
+      "tier": 4,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 4,
+      "col": 1,
+      "prerequisiteIds": ["cyan_kusan"],
+      "levels": [
+        "特殊武器对无杀气敌人伤害 +15，削杀气 +10。",
+        "特殊武器对无杀气敌人伤害 +25，削杀气 +15。",
+        "特殊武器对无杀气敌人伤害 +35，削杀气 +20。"
+      ]
+    },
+    {
+      "id": "cyan_shixin",
+      "name": "蚀心瘴",
+      "branch": "cyan",
+      "tier": 5,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 5,
+      "col": 1,
+      "prerequisiteIds": ["cyan_pozhen"],
+      "levels": [
+        "削气命中叠加 1 层「蚀心」：受到伤害 +4，最多 3 层，持续 3 回合。",
+        "「蚀心」每层使其受到伤害 +6，最多 3 层。",
+        "「蚀心」每层使其受到伤害 +8，最多 3 层。"
+      ]
+    },
+
+    {
+      "id": "white_huiqi",
+      "name": "回气心法",
+      "branch": "white",
+      "tier": 1,
+      "maxLevel": 3,
+      "costPerLevel": 1,
       "row": 1,
       "col": 2,
       "prerequisiteIds": ["skill_root"],
-      "description": "生命回复提升（预留）。"
+      "levels": [
+        "上回合使用过格挡时，本回合开始获得 3 杀气。",
+        "上回合使用过格挡时，本回合开始获得 4 杀气。",
+        "上回合使用过格挡时，本回合开始获得 5 杀气。"
+      ]
     },
     {
-      "id": "skill_red_2",
-      "name": "血战八方",
-      "branch": "red",
-      "cost": 2,
+      "id": "white_tiebi",
+      "name": "铁壁心法",
+      "branch": "white",
+      "tier": 2,
+      "maxLevel": 3,
+      "costPerLevel": 1,
       "row": 2,
       "col": 2,
-      "prerequisiteIds": ["skill_red_1"],
-      "description": "低血量时伤害提升（预留）。"
+      "prerequisiteIds": ["white_huiqi"],
+      "levels": [
+        "每次格挡额外获得 +1 格挡值。",
+        "每次格挡额外获得 +2 格挡值。",
+        "每次格挡额外获得 +3 格挡值。"
+      ]
     },
     {
-      "id": "skill_red_3",
-      "name": "焚身以火",
-      "branch": "red",
-      "cost": 3,
+      "id": "white_qiding",
+      "name": "气定神闲",
+      "branch": "white",
+      "tier": 3,
+      "maxLevel": 3,
+      "costPerLevel": 1,
       "row": 3,
       "col": 2,
-      "prerequisiteIds": ["skill_red_2"],
-      "description": "以血换力（预留）。"
+      "prerequisiteIds": ["white_tiebi"],
+      "levels": [
+        "格挡后，本回合下一次削杀气 +10。",
+        "格挡后，本回合下一次削杀气 +15。",
+        "格挡后，本回合下一次削杀气 +20。"
+      ]
+    },
+    {
+      "id": "white_guishen",
+      "name": "归神心法",
+      "branch": "white",
+      "tier": 4,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 4,
+      "col": 2,
+      "prerequisiteIds": ["white_qiding"],
+      "levels": [
+        "每战首次生命低于 50% 时回复 10% 生命。",
+        "每战首次生命低于 50% 时回复 15% 生命。",
+        "每战首次生命低于 50% 时回复 20% 生命。"
+      ]
+    },
+    {
+      "id": "white_xinru",
+      "name": "心如止水",
+      "branch": "white",
+      "tier": 5,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 5,
+      "col": 2,
+      "prerequisiteIds": ["white_guishen"],
+      "levels": [
+        "使用特殊武器后获得「止水」：受到伤害 −15，持续 1 回合。",
+        "「止水」使其受到伤害 −20，持续 1 回合。",
+        "「止水」使其受到伤害 −25，持续 1 回合。"
+      ]
+    },
+
+    {
+      "id": "gold_changjian",
+      "name": "单手剑精通",
+      "branch": "gold",
+      "tier": 1,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 1,
+      "col": 3,
+      "prerequisiteIds": ["skill_root"],
+      "levels": [
+        "单手剑连招伤害 +4。",
+        "单手剑连招伤害 +7。",
+        "单手剑连招伤害 +10。"
+      ]
+    },
+    {
+      "id": "gold_shuangshoujian",
+      "name": "双手剑混沌",
+      "branch": "gold",
+      "tier": 2,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 2,
+      "col": 3,
+      "prerequisiteIds": ["gold_changjian"],
+      "levels": [
+        "切换至双手剑后，下一次连招削杀气 +8。",
+        "切换至双手剑后，下一次连招削杀气 +12。",
+        "切换至双手剑后，下一次连招削杀气 +16。"
+      ]
+    },
+    {
+      "id": "gold_shaqixueruo",
+      "name": "杀气削减",
+      "branch": "gold",
+      "tier": 3,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 3,
+      "col": 3,
+      "prerequisiteIds": ["gold_shuangshoujian"],
+      "levels": [
+        "特殊武器连招命中额外削气 +5。",
+        "特殊武器连招命中额外削气 +8。",
+        "特殊武器连招命中额外削气 +12。"
+      ]
+    },
+    {
+      "id": "gold_xinfa",
+      "name": "心法",
+      "branch": "gold",
+      "tier": 4,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 4,
+      "col": 3,
+      "prerequisiteIds": ["gold_shaqixueruo"],
+      "levels": [
+        "使用特殊武器时每段连招 +2 杀气；生命低于 50% 时翻倍。",
+        "使用特殊武器时每段连招 +3 杀气；生命低于 50% 时翻倍。",
+        "使用特殊武器时每段连招 +4 杀气；生命低于 50% 时翻倍。"
+      ]
+    },
+    {
+      "id": "gold_bingren",
+      "name": "兵刃相通",
+      "branch": "gold",
+      "tier": 5,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 5,
+      "col": 3,
+      "prerequisiteIds": ["gold_xinfa"],
+      "levels": [
+        "每解锁 1 把武器，所有武器连招伤害 +2。",
+        "每解锁 1 把武器，所有武器连招伤害 +3。",
+        "每解锁 1 把武器，所有武器连招伤害 +4；切换武器后首段额外 +5。"
+      ]
+    },
+
+    {
+      "id": "purple_xushi",
+      "name": "蓄势心法",
+      "branch": "purple",
+      "tier": 1,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 1,
+      "col": 4,
+      "prerequisiteIds": [],
+      "levels": [
+        "每回合未排布出招时获得「蓄势」：下回合首次连招伤害 +5，并获得 5 杀气。",
+        "每回合未排布出招时获得「蓄势」：下回合首次连招伤害 +8，并获得 8 杀气。",
+        "每回合未排布出招时获得「蓄势」：下回合首次连招伤害 +10，并获得 10 杀气。"
+      ]
+    },
+    {
+      "id": "purple_wuxing",
+      "name": "悟性心法",
+      "branch": "purple",
+      "tier": 2,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 2,
+      "col": 4,
+      "prerequisiteIds": [],
+      "levels": [
+        "杀气上限 +5。",
+        "杀气上限 +10。",
+        "杀气上限 +15。"
+      ]
+    },
+    {
+      "id": "purple_shanggu",
+      "name": "商贾心法",
+      "branch": "purple",
+      "tier": 3,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 3,
+      "col": 4,
+      "prerequisiteIds": [],
+      "levels": [
+        "商店价格 −5%。",
+        "商店价格 −10%。",
+        "商店价格 −15%。"
+      ]
+    },
+    {
+      "id": "purple_jianbao",
+      "name": "鉴宝心法",
+      "branch": "purple",
+      "tier": 4,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 4,
+      "col": 4,
+      "prerequisiteIds": [],
+      "levels": [
+        "商店额外 1 件商品；金币获取 +10%。",
+        "商店额外 1 件商品；金币获取 +15%。",
+        "商店额外 1 件商品；金币获取 +20%。"
+      ]
+    },
+    {
+      "id": "purple_fengshi",
+      "name": "风蚀心法",
+      "branch": "purple",
+      "tier": 5,
+      "maxLevel": 3,
+      "costPerLevel": 1,
+      "row": 5,
+      "col": 4,
+      "prerequisiteIds": [],
+      "levels": [
+        "商店每购买 1 件商品获 1 层「风势」：下一件价格 −4%，最多 2 层。",
+        "商店每购买 1 件商品获 1 层「风势」：下一件价格 −6%，最多 2 层。",
+        "商店每购买 1 件商品获 1 层「风势」：下一件价格 −8%，最多 2 层。"
+      ]
     }
   ]
 }

@@ -32,7 +32,7 @@ export function createSceneContext({ manager, runController, config, createBattl
     buyShopOffer: (columnId, offerId) => runController.buyShopOffer(columnId, offerId),
     refreshShopColumn: (columnId) => runController.refreshShopColumn(columnId),
     getSkillTreeSnapshot: () => runController.getSkillTreeSnapshot(),
-    unlockSkill: (skillId) => runController.unlockSkill(skillId),
+    upgradeSkill: (skillId) => runController.upgradeSkill(skillId),
     enhanceWeapon: (weaponId) => runController.enhanceWeapon(weaponId),
 
     getBattleInput: (params) => runController.getBattleInput(params),
