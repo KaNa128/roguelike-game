@@ -367,8 +367,8 @@
   display: grid;
   grid-template-columns: repeat(var(--skill-cols, 3), minmax(0, 1fr));
   grid-template-rows: repeat(var(--skill-rows, 4), auto);
-  /* 行距留够余量，节点上下偏移后仍不会贴在一起。 */
-  gap: 34px 10px;
+  /* 行距留够余量，卡片上下不会贴在一起。 */
+  gap: 14px 12px;
   padding: 8px 0;
 }
 
@@ -401,11 +401,19 @@
   font-size: 11px;
 }
 
-.skills-detail__desc {
-  display: block;
-  margin-top: 4px;
-  font-size: 11px;
+.skills-detail__levels {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+
+.skills-detail__level {
+  font-size: 10px;
   line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.skills-detail__level.is-current {
+  color: var(--gold-soft);
 }
 
 /* 前置关系连线：铺在卡片下层，端点裁到卡片边框。 */
@@ -435,6 +443,14 @@
   stroke: rgba(201, 85, 63, 0.34);
 }
 
+.skills-link--white {
+  stroke: rgba(230, 225, 214, 0.34);
+}
+
+.skills-link--gold {
+  stroke: rgba(224, 178, 74, 0.32);
+}
+
 /* 已点亮的技能，其前置连线提亮，和金色主色调保持一致。 */
 .skills-link.is-lit {
   stroke: rgba(214, 168, 92, 0.72);
@@ -442,62 +458,83 @@
 }
 
 .skills-modal__cell {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
 }
 
-/* 技能点只保留圆形与名字，详情统一放到右侧留白。 */
+/* 技能卡片：边框使用所属分支色，只显示技能名与当前等级，效果在悬停详情中查看。 */
 .skill-node {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: clamp(66px, 7vw, 82px);
-  aspect-ratio: 1;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: rgba(20, 16, 13, 0.66);
+  --skill-accent: rgba(214, 168, 92, 0.65);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 2px solid var(--skill-accent);
+  border-radius: 8px;
+  background: rgba(20, 16, 13, 0.72);
   color: var(--ink-dim);
-  text-align: center;
+  text-align: left;
   cursor: pointer;
 }
 
-.skill-node strong {
+.skill-node__name {
   font-size: 12px;
   line-height: 1.3;
   letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.skill-node__level {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--skill-accent);
 }
 
 .skill-node:hover,
 .skill-node:focus-visible {
-  border-color: rgba(240, 204, 140, 0.85);
-  box-shadow: 0 0 0 2px rgba(214, 168, 92, 0.14);
+  box-shadow: 0 0 0 1px var(--skill-accent), 0 0 14px -4px var(--skill-accent);
 }
 
+/* 分支配色：根节点灰褐，红 / 青 / 白 / 金为四条主分支，紫色独立。 */
 .skill-node--root {
-  border-color: rgba(240, 204, 140, 0.7);
-}
-
-.skill-node--purple {
-  border-color: rgba(167, 120, 220, 0.5);
-}
-
-.skill-node--cyan {
-  border-color: rgba(99, 194, 178, 0.5);
+  --skill-accent: rgba(185, 168, 136, 0.8);
 }
 
 .skill-node--red {
-  border-color: rgba(201, 85, 63, 0.55);
+  --skill-accent: rgba(201, 85, 63, 0.9);
+}
+
+.skill-node--cyan {
+  --skill-accent: rgba(99, 194, 178, 0.9);
+}
+
+.skill-node--white {
+  --skill-accent: rgba(230, 225, 214, 0.85);
+}
+
+.skill-node--gold {
+  --skill-accent: rgba(224, 178, 74, 0.9);
+}
+
+.skill-node--purple {
+  --skill-accent: rgba(167, 120, 220, 0.9);
 }
 
 .skill-node.is-owned {
-  background: rgba(214, 168, 92, 0.14);
-  color: var(--gold-soft);
+  background: linear-gradient(180deg, rgba(240, 204, 140, 0.1), rgba(20, 16, 13, 0.72));
   opacity: 1;
 }
 
+.skill-node.is-maxed {
+  box-shadow: 0 0 0 1px var(--skill-accent) inset;
+}
+
 .skill-node.is-locked {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 .skill-node[aria-disabled='true'] {

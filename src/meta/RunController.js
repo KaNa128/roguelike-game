@@ -455,25 +455,30 @@ export class RunController {
     const run = this.ensureRun();
     return deepClone({
       points: run.skillPoints,
-      unlockedSkillIds: run.unlockedSkillIds,
+      skillLevels: run.skillLevels,
       skills: this.config.skills.skills,
     });
   }
 
-  unlockSkill(skillId) {
+  // 升级一次技能：等级 +1，扣掉该级消耗；前置技能必须全部满级（紫色分支无前置）。
+  upgradeSkill(skillId) {
     const run = this.ensureRun();
     const skill = this.config.skills.skills.find((entry) => entry.id === skillId);
-    if (!skill) throw new Error(`RunController.unlockSkill: 未知技能 ${skillId}`);
-    if (run.unlockedSkillIds.includes(skillId)) return { ok: false, reason: 'owned' };
+    if (!skill) throw new Error(`RunController.upgradeSkill: 未知技能 ${skillId}`);
 
-    const missing = skill.prerequisiteIds.filter(
-      (prerequisiteId) => !run.unlockedSkillIds.includes(prerequisiteId),
-    );
+    const current = run.skillLevels[skillId] ?? 0;
+    if (current >= skill.maxLevel) return { ok: false, reason: 'max' };
+
+    const missing = (skill.prerequisiteIds ?? []).filter((prerequisiteId) => {
+      const prerequisite = this.config.skills.skills.find((entry) => entry.id === prerequisiteId);
+      if (!prerequisite) return true;
+      return (run.skillLevels[prerequisiteId] ?? 0) < prerequisite.maxLevel;
+    });
     if (missing.length > 0) return { ok: false, reason: 'locked', missing };
-    if (run.skillPoints < skill.cost) return { ok: false, reason: 'points' };
+    if (run.skillPoints < skill.costPerLevel) return { ok: false, reason: 'points' };
 
-    run.skillPoints -= skill.cost;
-    run.unlockedSkillIds.push(skillId);
+    run.skillPoints -= skill.costPerLevel;
+    run.skillLevels[skillId] = current + 1;
     this.persist();
     return { ok: true, snapshot: this.getSkillTreeSnapshot() };
   }

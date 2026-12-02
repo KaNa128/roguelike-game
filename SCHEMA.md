@@ -967,17 +967,19 @@ for each switch 指令 in queue（按 seq 升序）:
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "skills": [
     {
       "id": "skill_root",
       "name": "内息根基",
       "branch": "root",
-      "cost": 0,
+      "tier": 0,
+      "maxLevel": 1,
+      "costPerLevel": 0,
       "row": 0,
-      "col": 1,
+      "col": 2,
       "prerequisiteIds": [],
-      "description": "武学之始，点亮后开启三条分支。"
+      "levels": ["武学之始，点亮后开启红 / 青 / 白 / 金四条分支。"]
     }
   ]
 }
@@ -986,22 +988,27 @@ for each switch 指令 in queue（按 seq 升序）:
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `skills[].id` | string | 是 | 唯一 |
-| `skills[].name` / `.description` | string | 是 | 显示文案 |
-| `skills[].branch` | string | 是 | `root` / `purple` / `cyan` / `red` |
-| `skills[].cost` | integer | 是 | 技能点消耗，≥ 0 |
+| `skills[].name` | string | 是 | 显示名称 |
+| `skills[].branch` | string | 是 | `root` / `red` / `cyan` / `white` / `gold` / `purple` |
+| `skills[].tier` | integer | 是 | 0 ~ 5，根节点为 0，分支内从 1 递增 |
+| `skills[].maxLevel` | integer | 是 | 1 ~ 3；根节点为 1，其余为 3 |
+| `skills[].costPerLevel` | integer | 是 | 每升 1 级的技能点消耗；根节点为 0，其余 ≥ 1 |
 | `skills[].row` / `.col` | integer | 是 | 树形布局坐标，≥ 0 |
-| `skills[].prerequisiteIds` | string[] | 是 | 前置技能 id |
+| `skills[].prerequisiteIds` | string[] | 是 | 前置技能 id；需前置达到 maxLevel 才可升级 |
+| `skills[].levels` | string[] | 是 | 每级一条效果文案，长度等于 `maxLevel` |
 
 约束：
 
-- 必须存在且仅存在 1 个无前置的根节点，`branch = root`、`cost = 0`。
+- 有且仅有 1 个 `branch = root` 的根节点：无前置、`maxLevel = 1`、`costPerLevel = 0`。
+- 红 / 青 / 白 / 金各 5 个技能：T1 前置 `skill_root`，T2–T5 前置同一分支的上一阶。
+- 紫色 5 个技能全部无前置，可任意顺序升级。
 - 前置引用必须存在且无环，校验器会输出环路径。
-- 技能效果（属性加成）本期预留，`description` 仅作说明。
+- 技能效果本期仅做展示与预留，数值结算由战斗层后续接入。
 
 运行时接口：
 
-- `getSkillTreeSnapshot()` → `{ points, unlockedSkillIds, skills }`。
-- `unlockSkill(skillId)` → `{ ok, reason?, missing?, snapshot? }`，成功时扣点并存档；`reason` 为 `owned / locked / points`，未知 id 直接抛错。
+- `getSkillTreeSnapshot()` → `{ points, skillLevels, skills }`。
+- `upgradeSkill(skillId)` → `{ ok, reason?, missing?, snapshot? }`，成功时扣 1 级消耗并存档；`reason` 为 `max / locked / points`，未知 id 直接抛错。
 
 ### 9.6 `upgrades.json.enhancement`
 

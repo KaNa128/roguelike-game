@@ -1,26 +1,7 @@
-// 技能树浮层视觉：左上点数、右上返回；根节点向下分紫 / 青 / 红三枝。
-// 只展示快照与发起点亮意图，前置校验与扣点由 meta 完成。
+// 技能树浮层视觉：左上点数、右上返回；根节点向下分红 / 青 / 白 / 金四枝，紫色独立成列。
+// 节点直接展示技能名、当前等级与当前等级效果；前置校验与扣点由 meta 完成。
 
 import { formatText } from './text.js';
-
-// 非根节点的最大偏移量：让技能点像黑神话那样松散排布，但每一次打开位置都相同。
-const NODE_SHIFT_X = 20;
-const NODE_SHIFT_Y = 10;
-
-// 由技能 id 派生的稳定比例（-1 ~ 1），不用随机数，重开界面位置不会变。
-function hashRatio(id, salt) {
-  let hash = 0;
-  const text = `${id}#${salt}`;
-  for (let i = 0; i < text.length; i += 1) {
-    hash = (hash * 31 + text.charCodeAt(i)) | 0;
-  }
-  // 再做一次位混合：技能 id 只差一个数字时也能得到明显不同的偏移。
-  hash ^= hash >>> 15;
-  hash = Math.imul(hash, 0x2c1b3c6d);
-  hash ^= hash >>> 12;
-  const ratio = ((hash >>> 0) % 1000) / 1000;
-  return ratio * 2 - 1;
-}
 
 export class SkillTreeModal {
   constructor({ texts }) {
@@ -32,6 +13,7 @@ export class SkillTreeModal {
     this.api = api;
     this.container = container;
     this.snapshot = snapshot;
+    this.skillsById = new Map(snapshot.skills.map((skill) => [skill.id, skill]));
     this.message = null;
     this.render();
   }
@@ -39,6 +21,22 @@ export class SkillTreeModal {
   destroy() {
     this.observer?.disconnect();
     this.observer = null;
+  }
+
+  levelOf(skill) {
+    return this.snapshot.skillLevels?.[skill.id] ?? 0;
+  }
+
+  isMaxed(skill) {
+    return this.levelOf(skill) >= skill.maxLevel;
+  }
+
+  isPrerequisiteReady(skill) {
+    return (skill.prerequisiteIds ?? []).every((prerequisiteId) => {
+      const prerequisite = this.skillsById.get(prerequisiteId);
+      if (!prerequisite) return false;
+      return this.isMaxed(prerequisite);
+    });
   }
 
   render() {
@@ -97,7 +95,7 @@ export class SkillTreeModal {
 
     this.grid = grid;
 
-    // 右侧留白：悬停技能点时在这里显示名称之外的费用、状态与描述。
+    // 右侧留白：悬停技能点时展示完整状态与三级效果。
     this.detail = document.createElement('aside');
     this.detail.className = 'skills-modal__detail';
     this.detail.setAttribute('aria-live', 'polite');
@@ -123,11 +121,18 @@ export class SkillTreeModal {
     meta.className = 'skills-detail__meta';
     meta.textContent = this.statusText(skill);
 
-    const desc = document.createElement('span');
-    desc.className = 'skills-detail__desc';
-    desc.textContent = skill.description;
+    const list = document.createElement('ol');
+    list.className = 'skills-detail__levels';
+    const current = this.levelOf(skill);
+    skill.levels.forEach((text, index) => {
+      const item = document.createElement('li');
+      item.className = 'skills-detail__level';
+      if (index + 1 === current) item.classList.add('is-current');
+      item.textContent = `LV${index + 1}　${text}`;
+      list.appendChild(item);
+    });
 
-    this.detail.append(name, meta, desc);
+    this.detail.append(name, meta, list);
   }
 
   hideDetail() {
@@ -135,13 +140,18 @@ export class SkillTreeModal {
   }
 
   statusText(skill) {
-    const owned = this.snapshot.unlockedSkillIds.includes(skill.id);
-    const missing = skill.prerequisiteIds.some(
-      (id) => !this.snapshot.unlockedSkillIds.includes(id),
-    );
-    if (owned) return this.texts['overlay.skills.owned'];
-    if (missing) return this.texts['overlay.skills.locked'];
-    return formatText(this.texts, 'overlay.skills.need', { cost: skill.cost });
+    const level = this.levelOf(skill);
+    const levelText = formatText(this.texts, 'overlay.skills.level', {
+      level,
+      max: skill.maxLevel,
+    });
+    if (this.isMaxed(skill)) {
+      return `${levelText} · ${this.texts['overlay.skills.maxed']}`;
+    }
+    if (!this.isPrerequisiteReady(skill)) return `${levelText} · ${this.texts['overlay.skills.locked']}`;
+    return `${levelText} · ${formatText(this.texts, 'overlay.skills.need', {
+      cost: skill.costPerLevel,
+    })}`;
   }
 
   observeResize() {
@@ -153,8 +163,7 @@ export class SkillTreeModal {
     this.observer.observe(this.grid);
   }
 
-  // 按前置关系画连线：布局完全由 row / col 决定，不含随机。
-  // 两端都按节点矩形裁到边框上，连线不会压到卡片文字。
+  // 按前置关系画连线：布局完全由 row / col 决定，两端裁到卡片边框。
   drawLinks() {
     const grid = this.grid;
     if (!grid || !this.nodeEls) return;
@@ -163,7 +172,6 @@ export class SkillTreeModal {
     const height = grid.scrollHeight;
     if (!width || !height) return;
 
-    // 用实际渲染矩形取位置：节点带 translate 偏移，offsetLeft 不含 transform。
     const gridRect = grid.getBoundingClientRect();
     const rects = new Map();
     for (const [id, el] of this.nodeEls) {
@@ -187,9 +195,9 @@ export class SkillTreeModal {
     for (const skill of this.snapshot.skills) {
       const to = rects.get(skill.id);
       if (!to) continue;
-      const owned = this.snapshot.unlockedSkillIds.includes(skill.id);
-      for (const prereqId of skill.prerequisiteIds ?? []) {
-        const from = rects.get(prereqId);
+      const lit = this.levelOf(skill) > 0;
+      for (const prerequisiteId of skill.prerequisiteIds ?? []) {
+        const from = rects.get(prerequisiteId);
         if (!from) continue;
 
         const start = this.edgePoint(from, to);
@@ -202,7 +210,7 @@ export class SkillTreeModal {
         line.setAttribute('vector-effect', 'non-scaling-stroke');
         line.setAttribute(
           'class',
-          `skills-link skills-link--${skill.branch}${owned ? ' is-lit' : ''}`,
+          `skills-link skills-link--${skill.branch}${lit ? ' is-lit' : ''}`,
         );
         svg.appendChild(line);
       }
@@ -212,39 +220,46 @@ export class SkillTreeModal {
     grid.insertBefore(svg, grid.firstChild);
   }
 
-  // 圆形节点：连线端点落在圆周上，而不是外接矩形的边框。
+  // 矩形卡片：连线端点落在卡片边框上，而不是中心。
   edgePoint(rect, toward) {
     const dx = toward.cx - rect.cx;
     const dy = toward.cy - rect.cy;
-    const dist = Math.hypot(dx, dy);
-    if (!dist) return { x: rect.cx, y: rect.cy };
-    const radius = Math.min(rect.w, rect.h) / 2;
-    return { x: rect.cx + (dx / dist) * radius, y: rect.cy + (dy / dist) * radius };
+    if (!dx && !dy) return { x: rect.cx, y: rect.cy };
+    const scaleX = dx === 0 ? Infinity : rect.w / 2 / Math.abs(dx);
+    const scaleY = dy === 0 ? Infinity : rect.h / 2 / Math.abs(dy);
+    const scale = Math.min(scaleX, scaleY);
+    return { x: rect.cx + dx * scale, y: rect.cy + dy * scale };
   }
 
   buildNode(skill) {
-    const owned = this.snapshot.unlockedSkillIds.includes(skill.id);
-    const missing = skill.prerequisiteIds.some(
-      (id) => !this.snapshot.unlockedSkillIds.includes(id),
-    );
-    const affordable = this.snapshot.points >= skill.cost;
-    const blocked = owned || missing || !affordable;
+    const level = this.levelOf(skill);
+    const maxed = this.isMaxed(skill);
+    const locked = !this.isPrerequisiteReady(skill);
+    const affordable = this.snapshot.points >= skill.costPerLevel;
+    const blocked = maxed || locked || !affordable;
 
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `skill-node skill-node--${skill.branch}`;
-    button.classList.toggle('is-owned', owned);
-    button.classList.toggle('is-locked', missing && !owned);
+    button.classList.toggle('is-owned', level > 0);
+    button.classList.toggle('is-locked', locked && level === 0);
+    button.classList.toggle('is-maxed', maxed);
     // 不用 disabled：禁用的按钮在部分浏览器收不到鼠标事件，会导致详情无法悬停查看。
     button.setAttribute('aria-disabled', String(blocked));
 
-    // 根节点保持居中，其余节点做少量固定偏移，避免整整齐齐的网格感。
-    const shift = this.nodeOffset(skill);
-    button.style.transform = `translate(${shift.x.toFixed(1)}px, ${shift.y.toFixed(1)}px)`;
-
     const name = document.createElement('strong');
+    name.className = 'skill-node__name';
     name.textContent = skill.name;
-    button.appendChild(name);
+
+    const levelText = document.createElement('span');
+    levelText.className = 'skill-node__level';
+    levelText.textContent = formatText(this.texts, 'overlay.skills.level', {
+      level,
+      max: skill.maxLevel,
+    });
+    if (maxed) levelText.textContent += ` · ${this.texts['overlay.skills.maxed']}`;
+
+    button.append(name, levelText);
 
     button.addEventListener('pointerenter', () => this.showDetail(skill));
     button.addEventListener('pointerleave', () => this.hideDetail());
@@ -252,29 +267,23 @@ export class SkillTreeModal {
     button.addEventListener('blur', () => this.hideDetail());
     button.addEventListener('click', () => {
       this.showDetail(skill);
-      if (!blocked) this.unlock(skill.id);
+      if (!blocked) this.upgrade(skill.id);
     });
     return button;
   }
 
-  // 根节点居中，其余节点按 id 生成固定偏移。
-  nodeOffset(skill) {
-    if (skill.branch === 'root') return { x: 0, y: 0 };
-    return {
-      x: hashRatio(skill.id, 'x') * NODE_SHIFT_X,
-      y: hashRatio(skill.id, 'y') * NODE_SHIFT_Y,
-    };
-  }
-
-  unlock(skillId) {
-    const result = this.api.ctx.unlockSkill(skillId);
+  upgrade(skillId) {
+    const result = this.api.ctx.upgradeSkill(skillId);
     if (result.ok) {
       this.snapshot = result.snapshot;
+      this.skillsById = new Map(result.snapshot.skills.map((skill) => [skill.id, skill]));
       this.message = null;
     } else if (result.reason === 'points') {
       this.message = this.texts['overlay.skills.noPoints'];
     } else if (result.reason === 'locked') {
       this.message = this.texts['overlay.skills.locked'];
+    } else if (result.reason === 'max') {
+      this.message = this.texts['overlay.skills.maxed'];
     }
     this.render();
   }
