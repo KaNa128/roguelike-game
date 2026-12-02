@@ -48,6 +48,25 @@ export class SettingsModal {
       line.append(label, toggle);
       this.container.appendChild(line);
     }
+
+    // 返回首页：先写档再关浮层跳转，避免进度丢失。
+    const homeRow = document.createElement('div');
+    homeRow.className = 'settings-modal__row';
+    const homeLabel = document.createElement('span');
+    homeLabel.textContent = this.texts['overlay.settings.homeHint'];
+    const homeButton = document.createElement('button');
+    homeButton.type = 'button';
+    homeButton.className = 'overlay-button';
+    homeButton.textContent = this.texts['overlay.settings.home'];
+    homeButton.addEventListener('click', () => this.backToHome());
+    homeRow.append(homeLabel, homeButton);
+    this.container.appendChild(homeRow);
+  }
+
+  backToHome() {
+    this.api.ctx.persistRun();
+    this.api.close(null);
+    this.api.ctx.navigate('home');
   }
 
   toggle(key) {
