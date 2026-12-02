@@ -2,6 +2,7 @@
 // 当前为骨架版本：存档接入 SaveManager 前只保留内存态，结算逻辑在 P4 按 Resolver 拆分。
 
 import { RunState, weaponEnhanceCategory } from '../state/RunState.js';
+import { Rng } from '../game/Rng.js';
 import { deepClone } from '../utils/deepClone.js';
 import { generateMap } from './MapGenerator.js';
 import { computeStats } from './StatsCalculator.js';
@@ -28,6 +29,7 @@ export class RunController {
     // 记录当前所处场景，刷新页面后据此恢复；战斗不落盘，恢复时重打当前节点。
     this.lastScene = 'home';
     this.shopSession = null;
+    this.shopRng = null;
     this.openedChests = new Set();
   }
 
@@ -45,6 +47,7 @@ export class RunController {
     this.runState = new RunState({ config: this.config });
     this.map = generateMap({ floor: this.floor, seed: this.floorSeed, config: this.config });
     this.shopSession = null;
+    this.shopRng = null;
     this.openedChests.clear();
     this.persist();
     return this.getSnapshot();
@@ -68,6 +71,7 @@ export class RunController {
       ? record.lastScene
       : 'home';
     this.shopSession = null;
+    this.shopRng = null;
     this.openedChests.clear();
     return this.getSnapshot();
   }
@@ -363,12 +367,53 @@ export class RunController {
   // ---- 商店 ---------------------------------------------------------
 
   ensureShopSession() {
-    if (!this.shopSession) this.shopSession = { refreshCounts: {}, purchased: {} };
+    if (!this.shopSession) {
+      this.shopSession = { refreshCounts: {}, purchaseCounts: {}, slots: {}, freeRefresh: {} };
+    }
+    if (!this.shopSession.slots) this.shopSession.slots = {};
+    if (!this.shopSession.freeRefresh) this.shopSession.freeRefresh = {};
+    if (!this.shopSession.purchaseCounts) this.shopSession.purchaseCounts = {};
     return this.shopSession;
+  }
+
+  // 商店随机走种子化 Rng，与会话同生命周期；禁止裸 Math.random。
+  ensureShopRng() {
+    if (!this.shopRng) this.shopRng = new Rng(seedFromString(`${this.seed}:shop`));
+    return this.shopRng;
   }
 
   offerKey(columnId, offerId) {
     return `${columnId}::${offerId}`;
+  }
+
+  // 道具列从 pool 中抽取未售罄的商品展示；exclude 用于避免与当前货架其它位置重复。
+  rollSlots(column, exclude = []) {
+    const session = this.ensureShopSession();
+    const pool = column.pool.filter((entry) => {
+      if (exclude.includes(entry.id)) return false;
+      const bought = session.purchaseCounts[this.offerKey(column.id, entry.id)] ?? 0;
+      return bought < (entry.limit ?? 1);
+    });
+    const copy = [...pool];
+    const rng = this.ensureShopRng();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = rng.int(0, i);
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    const count = Math.min(column.slotCount ?? 3, copy.length);
+    return copy.slice(0, count).map((entry) => entry.id);
+  }
+
+  ensureColumnSlots(column) {
+    const session = this.ensureShopSession();
+    if (!column.pool) return column.offers.map((offer) => offer.id);
+    if (!session.slots[column.id]) session.slots[column.id] = this.rollSlots(column);
+    return session.slots[column.id];
+  }
+
+  findOffer(column, offerId) {
+    if (column.pool) return column.pool.find((entry) => entry.id === offerId) ?? null;
+    return column.offers.find((entry) => entry.id === offerId) ?? null;
   }
 
   getShopSnapshot() {
@@ -376,16 +421,30 @@ export class RunController {
     const session = this.ensureShopSession();
     const columns = this.config.shop.columns.map((column) => {
       const refreshCount = session.refreshCounts[column.id] ?? 0;
+      const source = column.pool
+        ? this.ensureColumnSlots(column)
+          .map((id) => column.pool.find((entry) => entry.id === id))
+          .filter(Boolean)
+        : column.offers;
       return {
         id: column.id,
         titleKey: column.titleKey,
         refreshCount,
         refreshCost: column.refresh.baseCost + column.refresh.costStep * refreshCount,
-        offers: column.offers.map((offer) => ({
-          ...deepClone(offer),
-          purchased: Boolean(session.purchased[this.offerKey(column.id, offer.id)]),
-          owned: offer.kind === 'weapon' && run.ownedWeaponIds.includes(offer.weaponId),
-        })),
+        freeRefresh: session.freeRefresh[column.id] ?? 0,
+        offers: source.map((offer) => {
+          const key = this.offerKey(column.id, offer.id);
+          const limit = offer.limit ?? 1;
+          const buyCount = session.purchaseCounts[key] ?? 0;
+          return {
+            ...deepClone(offer),
+            limit,
+            buyCount,
+            remaining: Math.max(0, limit - buyCount),
+            purchased: buyCount >= limit,
+            owned: offer.kind === 'weapon' && run.ownedWeaponIds.includes(offer.weaponId),
+          };
+        }),
       };
     });
     return { gold: run.gold, columns };
@@ -393,13 +452,19 @@ export class RunController {
 
   buyShopOffer(columnId, offerId) {
     const run = this.ensureRun();
-    const column = this.config.shop.columns.find((entry) => entry.id === columnId);
-    const offer = column?.offers.find((entry) => entry.id === offerId);
-    if (!column || !offer) throw new Error(`RunController.buyShopOffer: 未知道具 ${columnId}/${offerId}`);
-
     const session = this.ensureShopSession();
-    const key = this.offerKey(columnId, offerId);
-    if (session.purchased[key]) return { ok: false, reason: 'purchased' };
+    const column = this.config.shop.columns.find((entry) => entry.id === columnId);
+    if (!column) throw new Error(`RunController.buyShopOffer: 未知栏位 ${columnId}`);
+    if (column.pool && !this.ensureColumnSlots(column).includes(offerId)) {
+      return { ok: false, reason: 'unknown' };
+    }
+    const offer = this.findOffer(column, offerId);
+    if (!offer) throw new Error(`RunController.buyShopOffer: 未知商品 ${columnId}/${offerId}`);
+
+    const key = this.offerKey(columnId, offer.id);
+    const limit = offer.limit ?? 1;
+    const buyCount = session.purchaseCounts[key] ?? 0;
+    if (buyCount >= limit) return { ok: false, reason: 'soldOut' };
 
     if (offer.kind === 'weapon' && run.ownedWeaponIds.includes(offer.weaponId)) {
       return { ok: false, reason: 'owned' };
@@ -407,27 +472,85 @@ export class RunController {
     if (run.gold < offer.price) return { ok: false, reason: 'gold' };
 
     run.gold -= offer.price;
-    this.applyOffer(offer);
-    session.purchased[key] = true;
+    this.applyOffer(offer, column);
+    session.purchaseCounts[key] = buyCount + 1;
+
+    // 道具列：达到该商品限购上限后补一件新商品；未达上限则留在原位可继续购买。
+    if (column.pool && buyCount + 1 >= limit) {
+      const slots = this.ensureColumnSlots(column);
+      const index = slots.indexOf(offer.id);
+      const [next] = this.rollSlots(column, slots);
+      if (index >= 0 && next) slots[index] = next;
+    }
+
     this.persist();
     return { ok: true, snapshot: this.getShopSnapshot() };
   }
 
-  applyOffer(offer) {
+  applyOffer(offer, column = null) {
     const run = this.ensureRun();
-    if (offer.kind === 'weapon') {
-      if (!run.ownedWeaponIds.includes(offer.weaponId)) run.ownedWeaponIds.push(offer.weaponId);
+    switch (offer.kind) {
+      case 'weapon':
+        if (!run.ownedWeaponIds.includes(offer.weaponId)) run.ownedWeaponIds.push(offer.weaponId);
+        return;
+      case 'item':
+        if (offer.mode === 'immediate') {
+          const item = this.config.items.items.find((entry) => entry.id === offer.itemId);
+          run.healNow(item?.heal ?? 0);
+        } else {
+          run.addItem(offer.itemId, 1);
+        }
+        return;
+      case 'enhance':
+        run.addEnhanceCount(offer.enhanceCategory, offer.amount ?? 1);
+        return;
+      case 'skillPoint':
+        run.skillPoints += offer.amount ?? 1;
+        return;
+      case 'upgradeSkill':
+        this.applyRandomSkillUpgrade(run);
+        return;
+      case 'respec':
+        this.applyRespec(run, offer.refundRate ?? 0.8);
+        return;
+      case 'maxRage':
+        run.addMaxRage(offer.amount ?? 1);
+        return;
+      case 'refreshVoucher': {
+        const session = this.ensureShopSession();
+        const id = column?.id ?? 'items';
+        session.freeRefresh[id] = (session.freeRefresh[id] ?? 0) + (offer.count ?? 1);
+        return;
+      }
+      default:
+        throw new Error(`RunController.applyOffer: 未知商品类型 ${offer.kind}`);
+    }
+  }
+
+  // 秘传书：随机把一本已解锁且未满级的技能 +1 级；没有可用目标时折算为 1 点技能点。
+  applyRandomSkillUpgrade(run) {
+    const candidates = this.config.skills.skills.filter((skill) => {
+      const level = run.skillLevels[skill.id] ?? 0;
+      return level > 0 && level < (skill.maxLevel ?? 1);
+    });
+    if (candidates.length === 0) {
+      run.skillPoints += 1;
       return;
     }
-    if (offer.kind === 'item') {
-      run.addItem(offer.itemId, 1);
-      return;
+    const pick = candidates[this.ensureShopRng().int(0, candidates.length - 1)];
+    run.skillLevels[pick.id] = (run.skillLevels[pick.id] ?? 0) + 1;
+  }
+
+  // 洗髓丹：清空技能树，按已消耗点数返还 refundRate（向下取整）。
+  applyRespec(run, refundRate) {
+    const skillsById = new Map(this.config.skills.skills.map((skill) => [skill.id, skill]));
+    let spent = 0;
+    for (const [skillId, level] of Object.entries(run.skillLevels)) {
+      spent += (skillsById.get(skillId)?.costPerLevel ?? 0) * level;
     }
-    if (offer.kind === 'enhance') {
-      run.addEnhanceCount(offer.enhanceCategory, offer.amount ?? 1);
-      return;
-    }
-    throw new Error(`RunController.applyOffer: 未知商品类型 ${offer.kind}`);
+    const refund = Math.floor(spent * refundRate);
+    run.skillLevels = {};
+    run.skillPoints += refund;
   }
 
   refreshShopColumn(columnId) {
@@ -438,13 +561,17 @@ export class RunController {
 
     const refreshCount = session.refreshCounts[columnId] ?? 0;
     const cost = column.refresh.baseCost + column.refresh.costStep * refreshCount;
-    if (run.gold < cost) return { ok: false, reason: 'gold' };
-
-    run.gold -= cost;
-    session.refreshCounts[columnId] = refreshCount + 1;
-    for (const offer of column.offers) {
-      delete session.purchased[this.offerKey(columnId, offer.id)];
+    const free = session.freeRefresh[columnId] ?? 0;
+    if (free > 0) {
+      session.freeRefresh[columnId] = free - 1;
+    } else {
+      if (run.gold < cost) return { ok: false, reason: 'gold' };
+      run.gold -= cost;
     }
+
+    session.refreshCounts[columnId] = refreshCount + 1;
+    // 限购按「单次商店」计数，刷新只换货不重置已购次数。
+    if (column.pool) session.slots[columnId] = this.rollSlots(column);
     this.persist();
     return { ok: true, snapshot: this.getShopSnapshot() };
   }

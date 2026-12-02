@@ -42,11 +42,12 @@ export class BattleState {
     this.phaseId = this.enemies[0].phaseId;
     this.scaling = { ...this.enemies[0].scaling };
 
+    const maxRage = playerConfig.maxRage + (runState.maxRageBonus ?? 0);
     this.player = {
       hp: runState.hp,
       maxHp: runState.maxHp,
-      rage: playerConfig.maxRage,
-      maxRage: playerConfig.maxRage,
+      rage: maxRage,
+      maxRage,
       block: 0,
       blockUsesRemaining: playerConfig.block.usesPerTurn,
       zeroRageRefills: 0,
