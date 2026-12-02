@@ -34,6 +34,7 @@ export class HudView {
           <span class="hud__bar-value" data-hud="rage-value"></span>
         </div>
       </div>
+      <div class="hud__items" data-hud="items"></div>
       <div class="hud__gold">
         <span class="hud__gold-label"></span>
         <strong data-hud="gold"></strong>
@@ -56,6 +57,8 @@ export class HudView {
     this.rageValue = this.root.querySelector('[data-hud="rage-value"]');
     this.goldValue = this.root.querySelector('[data-hud="gold"]');
     this.enhanceEl = this.root.querySelector('[data-hud="enhance"]');
+    this.itemsEl = this.root.querySelector('[data-hud="items"]');
+    this.buildItemSlots();
 
     for (const button of this.root.querySelectorAll('[data-hud-action]')) {
       button.addEventListener('click', () => this.onAction?.(button.dataset.hudAction));
@@ -82,6 +85,17 @@ export class HudView {
       chip.append(label, value);
       this.enhanceEl.appendChild(chip);
       this.enhanceValues.set(category.key, value);
+    }
+  }
+
+  // 预留三个道具栏位，后续由快照填充获得的道具；现在只占位。
+  buildItemSlots() {
+    this.itemsEl.innerHTML = '';
+    for (let index = 0; index < 3; index += 1) {
+      const slot = document.createElement('span');
+      slot.className = 'hud__item-slot';
+      slot.dataset.slot = String(index);
+      this.itemsEl.appendChild(slot);
     }
   }
 

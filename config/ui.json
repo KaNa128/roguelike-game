@@ -200,6 +200,8 @@
     "overlay.settings.confirm": "关闭前二次确认",
     "overlay.settings.on": "开",
     "overlay.settings.off": "关",
+    "overlay.settings.home": "返回首页",
+    "overlay.settings.homeHint": "保存当前进度后回到首页",
     "overlay.effect.gold": "金币 +{value}",
     "overlay.effect.hp": "气血 +{value}",
     "overlay.effect.skillPoint": "技能点 +{value}",

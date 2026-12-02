@@ -3,6 +3,25 @@
 
 import { formatText } from './text.js';
 
+// 非根节点的最大偏移量：让技能点像手绘树状图那样松散排布，且每次打开位置一致。
+const NODE_SHIFT_X = 30;
+const NODE_SHIFT_Y = 8;
+
+// 由技能 id 派生的稳定比例（-1 ~ 1），不用随机数，重开界面位置不会变。
+function hashRatio(id, salt) {
+  let hash = 0;
+  const text = `${id}#${salt}`;
+  for (let i = 0; i < text.length; i += 1) {
+    hash = (hash * 31 + text.charCodeAt(i)) | 0;
+  }
+  // 位混合：技能 id 只差一个数字时也能得到明显不同的偏移。
+  hash ^= hash >>> 15;
+  hash = Math.imul(hash, 0x2c1b3c6d);
+  hash ^= hash >>> 12;
+  const ratio = ((hash >>> 0) % 1000) / 1000;
+  return ratio * 2 - 1;
+}
+
 export class SkillTreeModal {
   constructor({ texts }) {
     this.texts = texts;
@@ -67,6 +86,8 @@ export class SkillTreeModal {
 
     const maxRow = Math.max(...this.snapshot.skills.map((skill) => skill.row));
     const maxCol = Math.max(...this.snapshot.skills.map((skill) => skill.col));
+    // 树状发散用的中轴列：越靠下的行越向两侧展开。
+    this.centerCol = maxCol / 2;
     const grid = document.createElement('div');
     grid.className = 'skills-modal__grid';
     grid.style.setProperty('--skill-rows', String(maxRow + 1));
@@ -95,21 +116,21 @@ export class SkillTreeModal {
 
     this.grid = grid;
 
-    // 右侧留白：悬停技能点时展示完整状态与三级效果。
+    // 跟随鼠标的详情浮层：展示完整状态与三级效果，不占用树本身的空间。
     this.detail = document.createElement('aside');
     this.detail.className = 'skills-modal__detail';
     this.detail.setAttribute('aria-live', 'polite');
 
     const board = document.createElement('div');
     board.className = 'skills-modal__board';
-    board.append(grid, this.detail);
+    board.append(grid);
 
-    this.container.appendChild(board);
+    this.container.append(board, this.detail);
     this.observeResize();
     this.drawLinks();
   }
 
-  showDetail(skill) {
+  showDetail(skill, point) {
     if (!this.detail) return;
     this.detail.replaceChildren();
 
@@ -133,6 +154,22 @@ export class SkillTreeModal {
     });
 
     this.detail.append(name, meta, list);
+    this.positionDetail(point);
+  }
+
+  // 把详情浮层放到鼠标右下方；靠近视口边缘时翻转到另一侧，避免被裁掉。
+  positionDetail(point) {
+    if (!this.detail || !point) return;
+    const gap = 16;
+    const { width, height } = this.detail.getBoundingClientRect();
+    let left = point.x + gap;
+    let top = point.y + gap;
+    if (left + width > window.innerWidth - 8) left = point.x - width - gap;
+    if (left < 8) left = 8;
+    if (top + height > window.innerHeight - 8) top = window.innerHeight - height - 8;
+    if (top < 8) top = 8;
+    this.detail.style.left = `${left}px`;
+    this.detail.style.top = `${top}px`;
   }
 
   hideDetail() {
@@ -163,7 +200,7 @@ export class SkillTreeModal {
     this.observer.observe(this.grid);
   }
 
-  // 按前置关系画连线：布局完全由 row / col 决定，两端裁到卡片边框。
+  // 按前置关系画连线：布局完全由 row / col 决定，两端裁到节点圆周。
   drawLinks() {
     const grid = this.grid;
     if (!grid || !this.nodeEls) return;
@@ -180,7 +217,9 @@ export class SkillTreeModal {
       const y = box.top - gridRect.top + grid.scrollTop;
       const w = box.width;
       const h = box.height;
-      rects.set(id, { x, y, w, h, cx: x + w / 2, cy: y + h / 2 });
+      // 紫色分支是方框，端点按矩形边框裁；其余为圆形，按半径裁。
+      const square = el.classList.contains('skill-node--purple');
+      rects.set(id, { x, y, w, h, cx: x + w / 2, cy: y + h / 2, square });
     }
 
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -220,15 +259,23 @@ export class SkillTreeModal {
     grid.insertBefore(svg, grid.firstChild);
   }
 
-  // 矩形卡片：连线端点落在卡片边框上，而不是中心。
+  // 连线端点裁到节点边界：方框取矩形边框交点，圆形取圆周。
   edgePoint(rect, toward) {
     const dx = toward.cx - rect.cx;
     const dy = toward.cy - rect.cy;
     if (!dx && !dy) return { x: rect.cx, y: rect.cy };
-    const scaleX = dx === 0 ? Infinity : rect.w / 2 / Math.abs(dx);
-    const scaleY = dy === 0 ? Infinity : rect.h / 2 / Math.abs(dy);
-    const scale = Math.min(scaleX, scaleY);
-    return { x: rect.cx + dx * scale, y: rect.cy + dy * scale };
+
+    if (rect.square) {
+      const scale = Math.min(
+        dx === 0 ? Infinity : rect.w / 2 / Math.abs(dx),
+        dy === 0 ? Infinity : rect.h / 2 / Math.abs(dy),
+      );
+      return { x: rect.cx + dx * scale, y: rect.cy + dy * scale };
+    }
+
+    const dist = Math.hypot(dx, dy);
+    const radius = Math.min(rect.w, rect.h) / 2;
+    return { x: rect.cx + (dx / dist) * radius, y: rect.cy + (dy / dist) * radius };
   }
 
   buildNode(skill) {
@@ -247,6 +294,10 @@ export class SkillTreeModal {
     // 不用 disabled：禁用的按钮在部分浏览器收不到鼠标事件，会导致详情无法悬停查看。
     button.setAttribute('aria-disabled', String(blocked));
 
+    // 根节点保持居中，其余节点做固定偏移，形成树枝状的松散排布。
+    const shift = this.nodeOffset(skill);
+    button.style.transform = `translate(${shift.x.toFixed(1)}px, ${shift.y.toFixed(1)}px)`;
+
     const name = document.createElement('strong');
     name.className = 'skill-node__name';
     name.textContent = skill.name;
@@ -261,15 +312,42 @@ export class SkillTreeModal {
 
     button.append(name, levelText);
 
-    button.addEventListener('pointerenter', () => this.showDetail(skill));
+    button.addEventListener('pointerenter', (event) => {
+      this.showDetail(skill, { x: event.clientX, y: event.clientY });
+    });
     button.addEventListener('pointerleave', () => this.hideDetail());
-    button.addEventListener('focus', () => this.showDetail(skill));
+    button.addEventListener('focus', () => {
+      const box = button.getBoundingClientRect();
+      this.showDetail(skill, { x: box.right, y: box.top });
+    });
     button.addEventListener('blur', () => this.hideDetail());
-    button.addEventListener('click', () => {
-      this.showDetail(skill);
+    button.addEventListener('click', (event) => {
+      this.showDetail(skill, { x: event.clientX, y: event.clientY });
       if (!blocked) this.upgrade(skill.id);
     });
     return button;
+  }
+
+  // 根节点与紫色分支保持原网格位置；青色按 id 偏移，红 / 白 / 金在相邻行左右交错，上下两点位移更明显。
+  nodeOffset(skill) {
+    if (skill.branch === 'root' || skill.branch === 'purple') return { x: 0, y: 0 };
+
+    if (skill.branch === 'cyan') {
+      const fan = (skill.col - this.centerCol) * skill.row * 1.2;
+      const x = hashRatio(skill.id, 'x') * NODE_SHIFT_X + fan;
+      return {
+        x: Math.max(-40, Math.min(40, x)),
+        y: hashRatio(skill.id, 'y') * NODE_SHIFT_Y,
+      };
+    }
+
+    // 红 / 白 / 金：奇偶行反向错开，再叠加固定抖动，上下两点的左右位移更明显。
+    const sway = (skill.row % 2 === 0 ? -1 : 1) * 26;
+    const x = sway + hashRatio(skill.id, 'x') * 26;
+    return {
+      x: Math.max(-52, Math.min(52, x)),
+      y: hashRatio(skill.id, 'y') * NODE_SHIFT_Y,
+    };
   }
 
   upgrade(skillId) {

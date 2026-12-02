@@ -39,6 +39,8 @@ export function createSceneContext({ manager, runController, config, createBattl
     applyBattleResult: (payload, meta) => runController.applyBattleResult(payload, meta),
     startRun: (options) => runController.startRun(options),
     abandonRun: () => runController.resetRun(),
+    // 立即写档：设置里的「返回首页」用它保存当前进度。
+    persistRun: () => runController.persist(),
 
     createBattle,
     openOverlay,
