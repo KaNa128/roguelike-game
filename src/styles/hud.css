@@ -59,9 +59,21 @@
   gap: 6px;
   /* 气血 / 杀气条只占 HUD 约三分之一宽度，避免横条拉得过长。 */
   flex: 0 0 clamp(180px, 22vw, 260px);
-  /* 条缩短后把剩余空间留在右侧，让金币 / 强化次数 / 设置仍贴右边。 */
-  margin-right: auto;
   min-width: 0;
+}
+
+/* 三个道具栏位：紧跟在气血 / 杀气条右侧，未获得道具时保持空位。 */
+.hud__items {
+  display: flex;
+  gap: 6px;
+}
+
+.hud__item-slot {
+  width: 34px;
+  height: 34px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  background: rgba(20, 16, 13, 0.45);
 }
 
 .hud__bar {
@@ -120,6 +132,11 @@
   background: rgba(20, 16, 13, 0.6);
   font-size: 12px;
   color: var(--ink-dim);
+}
+
+.hud__gold {
+  /* 道具栏之后把剩余空间吃掉，金币 / 强化次数 / 设置仍贴右边。 */
+  margin-left: auto;
 }
 
 .hud__gold strong,

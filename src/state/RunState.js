@@ -25,13 +25,14 @@ export class RunState {
       this.ownedWeaponIds = [...loadout.normalWeapons, ...loadout.specialWeapons];
       this.items = {};
       for (const item of config.items.items) {
-        this.items[item.id] = item.usesPerBattle;
+        this.items[item.id] = item.initialCount ?? item.usesPerBattle;
       }
       this.gold = 0;
       this.skillPoints = 0;
       this.skillLevels = {};
       this.enhanceCounts = { ...this.defaultEnhanceCounts };
       this.enhanceLevels = {};
+      this.maxRageBonus = 0;
     }
   }
 
@@ -94,6 +95,7 @@ export class RunState {
       savedData.enhanceLevels && typeof savedData.enhanceLevels === 'object'
         ? { ...savedData.enhanceLevels }
         : {};
+    this.maxRageBonus = Number.isFinite(savedData.maxRageBonus) ? savedData.maxRageBonus : 0;
 
     // 装备必须真实存在且类别匹配，避免 UI 拿到未知武器。
     const weaponIds = new Set(config.weapons.weapons.map((weapon) => weapon.id));
@@ -121,6 +123,17 @@ export class RunState {
 
   addItem(itemId, amount = 1) {
     this.items[itemId] = this.getItemRemaining(itemId) + amount;
+  }
+
+  // 商店即时类药品：购买后立刻回复，不进入背包。
+  healNow(amount) {
+    const healed = Math.max(0, Number(amount) || 0);
+    this.hp = Math.min(this.maxHp, this.hp + healed);
+    return this.hp;
+  }
+
+  addMaxRage(amount) {
+    this.maxRageBonus += Math.max(0, Number(amount) || 0);
   }
 
   getEnhanceLevel(equipmentId) {
@@ -158,6 +171,7 @@ export class RunState {
       ownedWeaponIds: this.ownedWeaponIds,
       enhanceCounts: this.enhanceCounts,
       enhanceLevels: this.enhanceLevels,
+      maxRageBonus: this.maxRageBonus,
     });
   }
 }

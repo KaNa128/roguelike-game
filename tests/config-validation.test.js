@@ -10,7 +10,7 @@ test('全部配置文件均可加载并通过校验', async () => {
   validateConfig(config);
   assertEqual(config.weapons.weapons.length, 4, '武器数量');
   assertEqual(config.bosses.bosses.length, 6, 'Boss 数量');
-  assertEqual(config.items.items.length, 1, '药品数量');
+  assertEqual(config.items.items.length, 15, '道具数量');
 });
 
 test('引用断裂时校验失败并给出字段路径', async () => {
