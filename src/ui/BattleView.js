@@ -60,6 +60,12 @@ export class BattleView {
         : '';
   }
 
+  // 部分 Boss 素材主体只占画布一小块，视觉上放大；其余保持原尺寸。
+  applyEnemyArtScale(img, art) {
+    const large = Boolean(art?.idle?.includes('/双足翼龙/'));
+    img.classList.toggle('is-large', large);
+  }
+
   build() {
     this.root.innerHTML = `
       <div class="battle-shell">
@@ -339,6 +345,7 @@ export class BattleView {
       if (!unit) return;
       const art = this.bossMap.get(enemy.id)?.art ?? null;
       unit.art = art;
+      this.applyEnemyArtScale(unit.img, art);
 
       unit.nameEl.textContent = enemy.name;
       unit.intent.title.textContent = this.t('label.intent', { boss: enemy.name });
