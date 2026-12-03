@@ -262,7 +262,10 @@
 }
 
 .portrait__img {
-  position: relative;
+  /* 绝对定位脱离网格排版：立绘高度只由 4:5 容器决定，
+     避免高窄素材（如 182×363）把容器撑高、压到底部操作区 */
+  position: absolute;
+  inset: 0;
   z-index: 1;
   width: 100%;
   height: 100%;
@@ -305,6 +308,12 @@
 .fighter--player .portrait__img[data-art="two_hand_blade"] {
   transform: translate(-18.9%, -41.9%) scale(1.473);
   transform-origin: 0 0;
+}
+
+/* 双足翼龙素材主体只占画布中间一小块，视觉上放大到与其他 Boss 相当 */
+.fighter--boss .portrait__img.is-large {
+  transform: scale(1.6);
+  transform-origin: 50% 52%;
 }
 
 /* Boss 状态栏贴近立绘底部，但不遮住名称 */

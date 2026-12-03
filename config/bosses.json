@@ -231,6 +231,237 @@
         "damagePerFloor": 0.14,
         "ragePerFloor": 0
       }
+    },
+    {
+      "id": "boss_04",
+      "name": "小兵 盾",
+      "maxHp": 120,
+      "maxRage": 30,
+      "maxBlock": 15,
+      "art": {
+        "idle": "assets/敌人/GIF/小兵/小兵 盾/待机.gif",
+        "attack": "assets/敌人/GIF/小兵/小兵 盾/攻击.gif",
+        "hurt": "assets/敌人/GIF/小兵/小兵 盾/受击.gif",
+        "break": "assets/敌人/GIF/小兵/小兵 盾/待机.gif"
+      },
+      "phases": [
+        {
+          "id": "phase_1",
+          "hpRange": { "min": 61, "max": 120 },
+          "opsPerTurn": { "min": 2, "max": 3 },
+          "actionWeights": [
+            { "actionId": "s_slam", "weight": 50 },
+            { "actionId": "s_bash", "weight": 30 },
+            { "actionId": "s_guard", "weight": 20 }
+          ],
+          "comboIds": []
+        },
+        {
+          "id": "phase_2",
+          "hpRange": { "min": 0, "max": 60 },
+          "opsPerTurn": { "min": 2, "max": 3 },
+          "actionWeights": [
+            { "actionId": "s_slam", "weight": 30 },
+            { "actionId": "s_bash", "weight": 50 },
+            { "actionId": "s_guard", "weight": 20 }
+          ],
+          "comboIds": []
+        }
+      ],
+      "actions": [
+        {
+          "id": "s_slam",
+          "name": "盾击",
+          "opType": "normal",
+          "damage": 5,
+          "playerRageCut": 1,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 700,
+          "hitAtMs": 350
+        },
+        {
+          "id": "s_bash",
+          "name": "盾撞",
+          "opType": "special",
+          "damage": 8,
+          "playerRageCut": 2,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 950,
+          "hitAtMs": 470
+        },
+        {
+          "id": "s_guard",
+          "name": "格挡",
+          "opType": "defend",
+          "damage": 0,
+          "playerRageCut": 0,
+          "blockGain": 5,
+          "effects": [],
+          "anim": "idle",
+          "animDurationMs": 600
+        }
+      ],
+      "scaling": {
+        "hpPerFloor": 0.18,
+        "damagePerFloor": 0.08,
+        "ragePerFloor": 0
+      }
+    },
+    {
+      "id": "boss_05",
+      "name": "独眼巨鹿",
+      "maxHp": 200,
+      "maxRage": 35,
+      "maxBlock": 15,
+      "art": {
+        "idle": "assets/敌人/GIF/BOSS/独眼巨鹿/待机.gif",
+        "attack": "assets/敌人/GIF/BOSS/独眼巨鹿/攻击.gif",
+        "hurt": "assets/敌人/GIF/BOSS/独眼巨鹿/受击.gif",
+        "break": "assets/敌人/GIF/BOSS/独眼巨鹿/受击.gif"
+      },
+      "phases": [
+        {
+          "id": "phase_1",
+          "hpRange": { "min": 101, "max": 200 },
+          "opsPerTurn": { "min": 2, "max": 3 },
+          "actionWeights": [
+            { "actionId": "deer_gore", "weight": 60 },
+            { "actionId": "deer_stomp", "weight": 30 },
+            { "actionId": "deer_guard", "weight": 10 }
+          ],
+          "comboIds": []
+        },
+        {
+          "id": "phase_2",
+          "hpRange": { "min": 0, "max": 100 },
+          "opsPerTurn": { "min": 2, "max": 3 },
+          "actionWeights": [
+            { "actionId": "deer_gore", "weight": 40 },
+            { "actionId": "deer_stomp", "weight": 50 },
+            { "actionId": "deer_guard", "weight": 10 }
+          ],
+          "comboIds": []
+        }
+      ],
+      "actions": [
+        {
+          "id": "deer_gore",
+          "name": "鹿角冲撞",
+          "opType": "normal",
+          "damage": 8,
+          "playerRageCut": 1,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 800,
+          "hitAtMs": 400
+        },
+        {
+          "id": "deer_stomp",
+          "name": "践踏",
+          "opType": "special",
+          "damage": 12,
+          "playerRageCut": 2,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 1000,
+          "hitAtMs": 500
+        },
+        {
+          "id": "deer_guard",
+          "name": "格挡",
+          "opType": "defend",
+          "damage": 0,
+          "playerRageCut": 0,
+          "blockGain": 5,
+          "effects": [],
+          "anim": "idle",
+          "animDurationMs": 600
+        }
+      ],
+      "scaling": {
+        "hpPerFloor": 0.18,
+        "damagePerFloor": 0.1,
+        "ragePerFloor": 0
+      }
+    },
+    {
+      "id": "boss_06",
+      "name": "双足翼龙",
+      "maxHp": 180,
+      "maxRage": 40,
+      "maxBlock": 10,
+      "art": {
+        "idle": "assets/敌人/GIF/BOSS/双足翼龙/待机.gif",
+        "attack": "assets/敌人/GIF/BOSS/双足翼龙/攻击.gif",
+        "hurt": "assets/敌人/GIF/BOSS/双足翼龙/待机.gif",
+        "break": "assets/敌人/GIF/BOSS/双足翼龙/待机.gif"
+      },
+      "phases": [
+        {
+          "id": "phase_1",
+          "hpRange": { "min": 91, "max": 180 },
+          "opsPerTurn": { "min": 2, "max": 3 },
+          "actionWeights": [
+            { "actionId": "wyvern_wing", "weight": 50 },
+            { "actionId": "wyvern_dive", "weight": 40 },
+            { "actionId": "wyvern_guard", "weight": 10 }
+          ],
+          "comboIds": []
+        },
+        {
+          "id": "phase_2",
+          "hpRange": { "min": 0, "max": 90 },
+          "opsPerTurn": { "min": 2, "max": 3 },
+          "actionWeights": [
+            { "actionId": "wyvern_wing", "weight": 30 },
+            { "actionId": "wyvern_dive", "weight": 60 },
+            { "actionId": "wyvern_guard", "weight": 10 }
+          ],
+          "comboIds": []
+        }
+      ],
+      "actions": [
+        {
+          "id": "wyvern_wing",
+          "name": "翼击",
+          "opType": "normal",
+          "damage": 7,
+          "playerRageCut": 1,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 700,
+          "hitAtMs": 350
+        },
+        {
+          "id": "wyvern_dive",
+          "name": "俯冲",
+          "opType": "special",
+          "damage": 14,
+          "playerRageCut": 2,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 1000,
+          "hitAtMs": 500
+        },
+        {
+          "id": "wyvern_guard",
+          "name": "格挡",
+          "opType": "defend",
+          "damage": 0,
+          "playerRageCut": 0,
+          "blockGain": 5,
+          "effects": [],
+          "anim": "idle",
+          "animDurationMs": 600
+        }
+      ],
+      "scaling": {
+        "hpPerFloor": 0.16,
+        "damagePerFloor": 0.14,
+        "ragePerFloor": 0
+      }
     }
   ]
 }
