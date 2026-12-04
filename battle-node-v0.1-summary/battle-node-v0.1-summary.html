@@ -511,7 +511,7 @@ flowchart TD
             </tr>
             <tr>
               <td>连招</td>
-              <td><code>普攻 → 特殊 → 普攻</code>，额外削 4 杀气、伤害 ×1.1；防御/药品/切换按 <code>interruptOn</code> 断连</td>
+              <td><code>普攻 → 特殊 → 普攻</code>，额外削 4 杀气、伤害 ×1.1；防御/切换按 <code>interruptOn</code> 断连，药品即时使用不入队</td>
               <td>ComboSystem</td>
             </tr>
             <tr>
@@ -531,7 +531,7 @@ flowchart TD
             </tr>
             <tr>
               <td>特殊次数</td>
-              <td>全局共享池初始 3 次，战斗内不恢复；仅普通武器特殊攻击消耗，耗尽后相关按钮置灰</td>
+              <td>普通武器普攻 / 特殊攻击均耗杀气、不限次数；巨斧 / 弓箭不耗杀气，每场共用 5 次，耗尽后置灰</td>
               <td>BattleEngine</td>
             </tr>
             <tr>
@@ -591,7 +591,7 @@ flowchart TD
             <tr><td><code>rage.test.js</code></td><td class="num">6</td><td>支付、首次归零回满、二次锁定、Boss 损耗与归零、精度</td><td class="pass">PASS</td></tr>
             <tr><td><code>combo.test.js</code></td><td class="num">4</td><td>基础连招落点、防御断连、不断连预留、阶段未启用</td><td class="pass">PASS</td></tr>
             <tr><td><code>turn-order.test.js</code></td><td class="num">3</td><td>双方等长、玩家先耗尽、Boss 先耗尽</td><td class="pass">PASS</td></tr>
-            <tr><td><code>panel.test.js</code></td><td class="num">7</td><td>面板推导、撤回回退、快照隔离、累计预扣、药品次数、切换冷却、LIFO</td><td class="pass">PASS</td></tr>
+            <tr><td><code>panel.test.js</code></td><td class="num">7</td><td>面板推导、撤回回退、快照隔离、杀气推演、药品即时使用、切换冷却、LIFO</td><td class="pass">PASS</td></tr>
             <tr><td><code>engine.test.js</code></td><td class="num">5</td><td>格挡、Boss 先行、阶段边界、完整胜利/破防、空队列败北</td><td class="pass">PASS</td></tr>
             <tr><td><strong>合计</strong></td><td class="num"><strong>27</strong></td><td>无失败用例</td><td class="pass">27 / 27</td></tr>
           </tbody>

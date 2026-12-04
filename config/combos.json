@@ -11,7 +11,7 @@
       "pattern": ["normal", "special", "normal"],
       "match": {
         "consecutive": true,
-        "interruptOn": ["defend", "item", "switch"],
+        "interruptOn": ["defend", "switch"],
         "breakMode": "reset"
       },
       "bonus": { "damageMultiplier": 1.1, "extraBossRageCut": 4 },

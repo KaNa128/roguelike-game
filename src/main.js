@@ -73,8 +73,8 @@ async function boot() {
     const overlayManager = new OverlayManager({
       host: shell.overlayHost,
       overlays,
-      // 浮层关闭后刷新 HUD，保证金币 / 强化次数 / 技能点立即同步。
-      onClose: () => shell.hud.render(runController.getHudSnapshot()),
+      // 浮层关闭后刷新 HUD，保证金币 / 强化次数 / 技能点 / 道具栏立即同步。
+      onClose: () => shell.hud.render(context.getHudSnapshot()),
     });
 
     const manager = new SceneManager({
@@ -95,6 +95,8 @@ async function boot() {
       runController,
       config,
       overlayManager,
+      // HUD 在战斗内也要随道具栏使用 / 阶段变化刷新。
+      refreshHud: () => shell.refreshHud(),
       createBattle: () => {
         battleCount += 1;
         return new BattleModule({ config, rng: new Rng(seed + battleCount) });
@@ -110,14 +112,37 @@ async function boot() {
       runController.setLastScene(to, params);
     });
 
-    // 调试入口：?scene=battle 直接进战斗，?scene=map 直接进路线图。
+    // 调试入口：?scene=battle 直接进战斗，?scene=map 直接进路线图，?scene=shop 直接开商店。
     const requested = query.get('scene');
-    if (requested === 'battle' || requested === 'map') {
+    if (requested === 'battle' || requested === 'map' || requested === 'shop') {
       if (!runController.hasRun()) runController.startRun({ floor, seed: debugSeed });
     }
 
+    // 调试用：?gold=1000 设置金币；?itembar=item_a,item_b 预填充道具栏。
+    if (runController.hasRun()) {
+      const debugGold = Number(query.get('gold'));
+      if (Number.isFinite(debugGold) && debugGold >= 0) {
+        runController.runState.gold = Math.floor(debugGold);
+      }
+      const barIds = (query.get('itembar') ?? '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean);
+      if (barIds.length > 0) {
+        const validIds = new Set(config.items.items.map((item) => item.id));
+        const bar = runController.runState.itemBar;
+        bar.fill(null);
+        barIds
+          .filter((id) => validIds.has(id))
+          .slice(0, bar.length)
+          .forEach((id, index) => {
+            bar[index] = id;
+          });
+      }
+    }
+
     // 无调试参数时按存档恢复上次页面：路线图直接回到地图，战斗则重打当前节点。
-    let startScene = requested ?? 'home';
+    let startScene = requested === 'shop' ? 'map' : (requested ?? 'home');
     let startParams = {
       bossId: query.get('boss') ?? undefined,
       // 调试用：?enemies=2 / 3 预览多敌人站位，正式战斗默认 1。
@@ -142,7 +167,10 @@ async function boot() {
     await manager.start(startScene, startParams);
 
     // 预留: 供控制台调试与自动化验收使用。
-    window.game = { manager, runController, shell, overlayManager, saveManager };
+    window.game = { manager, runController, shell, overlayManager, saveManager, context };
+
+    // 调试用：?scene=shop 直接打开商店浮层，方便验证购买入道具栏。
+    if (requested === 'shop') await context.openOverlay('shop', {});
   } catch (error) {
     console.error(error);
     showBootError(root, error);

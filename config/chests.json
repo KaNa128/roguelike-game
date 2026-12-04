@@ -11,10 +11,7 @@
       "id": "chest_lacquer",
       "name": "描金漆箱",
       "gif": "assets/chests/lacquer_chest.gif",
-      "rewards": [
-        { "kind": "gold", "value": 40 },
-        { "kind": "enhanceCount", "enhanceCategory": "item", "value": 1 }
-      ]
+      "rewards": [{ "kind": "gold", "value": 40 }]
     }
   ]
 }

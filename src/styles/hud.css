@@ -62,18 +62,127 @@
   min-width: 0;
 }
 
-/* 三个道具栏位：紧跟在气血 / 杀气条右侧，未获得道具时保持空位。 */
+/* 道具栏位：紧跟在气血 / 杀气条右侧，数量由 battle.config.json.itemBar 决定。 */
 .hud__items {
   display: flex;
   gap: 6px;
 }
 
 .hud__item-slot {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  min-height: 40px;
+  padding: 3px;
   border: 1px dashed var(--line-strong);
   border-radius: 8px;
   background: rgba(20, 16, 13, 0.45);
+  color: var(--ink-muted);
+  font-size: 10px;
+  line-height: 1.1;
+  text-align: center;
+  word-break: break-all;
+  overflow: hidden;
+  cursor: default;
+}
+
+.hud__item-slot.is-filled {
+  border-style: solid;
+  background: rgba(58, 44, 28, 0.78);
+  color: var(--gold-soft);
+  cursor: pointer;
+}
+
+.hud__item-slot.is-filled:not(:disabled):hover,
+.hud__item-slot.is-filled:not(:disabled):focus-visible {
+  border-color: var(--gold-soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.hud__item-slot:disabled {
+  opacity: 0.6;
+}
+
+.hud__item-slot.is-locked {
+  border-style: dashed;
+  opacity: 0.72;
+}
+
+/* 道具悬停说明与点击菜单挂在 body 上，避免被浮层层级裁切。 */
+.hud-item-tip {
+  position: fixed;
+  z-index: 90;
+  max-width: 240px;
+  padding: 8px 10px;
+  border: 1px solid rgba(214, 168, 92, 0.5);
+  border-radius: 8px;
+  background: rgba(16, 12, 10, 0.96);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+.hud-item-tip strong {
+  display: block;
+  color: var(--gold-soft);
+  font-size: 13px;
+}
+
+.hud-item-tip__locked {
+  margin-top: 2px;
+  color: var(--ink-dim);
+}
+
+.hud-item-menu {
+  position: fixed;
+  z-index: 90;
+  min-width: 168px;
+  padding: 10px;
+  border: 1px solid rgba(214, 168, 92, 0.5);
+  border-radius: 10px;
+  background: rgba(16, 12, 10, 0.98);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.hud-item-menu__title {
+  display: block;
+  color: var(--gold-soft);
+  font-size: 13px;
+}
+
+.hud-item-menu__desc {
+  margin-top: 2px;
+  color: var(--ink-dim);
+}
+
+.hud-item-menu__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.hud-item-menu__button {
+  flex: 1;
+  min-height: 36px;
+  border: 1px solid rgba(214, 168, 92, 0.45);
+  border-radius: 8px;
+  background: rgba(58, 44, 28, 0.8);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.hud-item-menu__button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hud-item-menu__button--danger {
+  border-color: rgba(176, 72, 62, 0.6);
+  color: #e8b0a8;
 }
 
 .hud__bar {
@@ -157,10 +266,6 @@
 
 .hud__chip--specialWeapon {
   border-color: rgba(99, 194, 178, 0.42);
-}
-
-.hud__chip--item {
-  border-color: rgba(201, 85, 63, 0.42);
 }
 
 /* 战斗界面自身有标题栏，补出 HUD 高度避免遮挡。 */

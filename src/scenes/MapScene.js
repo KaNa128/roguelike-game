@@ -17,7 +17,12 @@ export function createMapScene() {
   }
 
   function isAvailable(node) {
-    if (snapshot.completedNodeIds.includes(node.id)) return false;
+    const completed = snapshot.completedNodeIds.includes(node.id);
+    const isCurrent = snapshot.currentNodeId === node.id;
+    if (completed) {
+      // 商店节点在离开后、选择下一个节点前仍可重新进入。
+      return node.type === 'shop' && isCurrent;
+    }
     if (!snapshot.currentNodeId) return node.row === 0;
     const current = nodeById(snapshot.currentNodeId);
     return Boolean(current?.nextIds.includes(node.id));
@@ -71,13 +76,17 @@ export function createMapScene() {
   }
 
   async function handleNode(node) {
+    // 离开商店去选择一个新节点时，才丢弃上一家商店的货架与购买记录。
+    if (node.id !== snapshot.currentNodeId) ctx.resetShopSession();
+
     if (node.type === 'battle' || node.type === 'boss') {
       ctx.navigate('battle', { nodeId: node.id, nodeType: node.type });
       return;
     }
 
     const result = await ctx.openOverlay(node.type, { nodeId: node.id });
-    if (result?.completed) {
+    // 商店即使是通过 HUD 切走（result 为 null），也记录为当前节点，便于重新进入。
+    if (result?.completed || node.type === 'shop') {
       ctx.completeNode(node.id);
       render();
     }

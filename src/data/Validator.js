@@ -15,7 +15,7 @@ const SKILL_BRANCHES = ['root', 'red', 'cyan', 'white', 'gold', 'purple'];
 // 根节点直接连出的四条主分支；紫色是独立分支，不接根节点。
 const ROOT_BRANCHES = ['red', 'cyan', 'white', 'gold'];
 const SKILLS_PER_BRANCH = 5;
-const ENHANCE_CATEGORIES = ['normalWeapon', 'specialWeapon', 'item'];
+const ENHANCE_CATEGORIES = ['normalWeapon', 'specialWeapon'];
 // 商店列允许的商品类型：weapons 只放武器；items 为道具池，可包含道具与各类服务。
 const SHOP_COLUMN_KINDS = {
   weapons: ['weapon'],
@@ -431,6 +431,46 @@ class ConfigValidator {
       if (item.initialCount !== undefined) {
         this.check(isInteger(item.initialCount) && item.initialCount >= 0, `${path}.initialCount`, '必须是 ≥ 0 的整数');
       }
+      if (item.enemyRageCut !== undefined) {
+        this.check(isNumber(item.enemyRageCut) && item.enemyRageCut >= 0, `${path}.enemyRageCut`, '必须 ≥ 0 的数字');
+      }
+      if (item.battleEffects !== undefined) {
+        if (this.check(Array.isArray(item.battleEffects), `${path}.battleEffects`, '必须是数组')) {
+          const kinds = new Set([
+            'comboDamage',
+            'damageTaken',
+            'bossRageCut',
+            'enemyDamageTaken',
+            'rageCostReduction',
+            'turnStartHeal',
+            'turnStartBlock',
+            'deathSave',
+          ]);
+          item.battleEffects.forEach((effect, effectIndex) => {
+            const effectPath = `${path}.battleEffects[${effectIndex}]`;
+            if (!isPlainObject(effect)) {
+              this.fail(effectPath, '必须是对象');
+              return;
+            }
+            this.check(kinds.has(effect.kind), `${effectPath}.kind`, `不支持的战斗效果：${effect.kind}`);
+            this.check(isNumber(effect.value), `${effectPath}.value`, '必须是数字');
+            if (effect.duration !== undefined) {
+              this.check(
+                effect.duration === 'turn' || effect.duration === 'battle',
+                `${effectPath}.duration`,
+                '只能是 turn / battle',
+              );
+            }
+            if (effect.durationTurns !== undefined) {
+              this.check(
+                isInteger(effect.durationTurns) && effect.durationTurns >= 1,
+                `${effectPath}.durationTurns`,
+                '必须是 ≥ 1 的整数',
+              );
+            }
+          });
+        }
+      }
     });
   }
 
@@ -774,7 +814,7 @@ class ConfigValidator {
           }
         }
         if (offer.mode !== undefined) {
-          this.check(['inventory', 'immediate'].includes(offer.mode), `${path}.mode`, '必须是 inventory / immediate');
+          this.check(['inventory', 'immediate', 'bar'].includes(offer.mode), `${path}.mode`, '必须是 inventory / immediate / bar');
         }
         break;
       case 'enhance':
@@ -1013,6 +1053,14 @@ class ConfigValidator {
       this.check(root.specialUses.shared === true, 'battle.config.json.specialUses.shared', '必须是 true');
       this.check(isInteger(root.specialUses.initial) && root.specialUses.initial >= 0, 'battle.config.json.specialUses.initial', '必须是 ≥ 0 的整数');
       this.check(root.specialUses.refill === 'none', 'battle.config.json.specialUses.refill', '必须是 none');
+    }
+
+    if (this.check(isPlainObject(root.itemBar), 'battle.config.json.itemBar', '必须是对象')) {
+      this.check(
+        isInteger(root.itemBar.slotCount) && root.itemBar.slotCount >= 1,
+        'battle.config.json.itemBar.slotCount',
+        '必须是 ≥ 1 的整数',
+      );
     }
 
     if (this.check(isPlainObject(root.combo), 'battle.config.json.combo', '必须是对象')) {

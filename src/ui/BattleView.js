@@ -27,7 +27,6 @@ export class BattleView {
 
     this.weaponMap = new Map(config.weapons.weapons.map((weapon) => [weapon.id, weapon]));
     this.bossMap = new Map(config.bosses.bosses.map((boss) => [boss.id, boss]));
-    this.itemMap = new Map(config.items.items.map((item) => [item.id, item]));
     this.attackMap = new Map();
     for (const weapon of config.weapons.weapons) {
       for (const attack of Object.values(weapon.attacks)) {
@@ -396,21 +395,11 @@ export class BattleView {
         if (command.resolved.consumesSpecialUse) lines.push(this.texts['tooltip.specialUse']);
         return {
           ...base,
-          glyph: this.texts[`icon.attack.${command.attackType}`],
+          // 特殊武器没有「普攻 / 特殊」之分，用武器专属字（巨 / 弓）区分图标。
+          glyph: this.texts[`icon.weapon.${command.weaponId}`]
+            ?? this.texts[`icon.attack.${command.attackType}`],
           tone: command.attackType,
           tooltip: lines.join('\n'),
-        };
-      }
-      if (command.kind === 'item') {
-        const item = this.itemMap.get(command.sourceId);
-        return {
-          ...base,
-          glyph: this.texts['icon.item'],
-          tone: 'item',
-          tooltip: [
-            this.t('tooltip.itemTitle', { name: item?.name ?? command.sourceId }),
-            this.t('tooltip.heal', { value: toFixed1(command.resolved.heal ?? 0) }),
-          ].join('\n'),
         };
       }
       if (command.kind === 'switch') {
@@ -614,6 +603,9 @@ export class BattleView {
       }
       case 'combo':
         this.feedback.toast(`${event.meta.name} · ${this.texts['combo.trigger']}`, 'combo');
+        break;
+      case 'itemUsed':
+        this.feedback.toast(this.t('toast.itemUsed', { name: event.meta.name }), 'item');
         break;
       case 'switch': {
         this.playerSequence.highlight(event.sourceOpId);

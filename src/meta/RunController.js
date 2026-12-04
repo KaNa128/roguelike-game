@@ -175,6 +175,7 @@ export class RunController {
       gold: run.gold,
       skillPoints: run.skillPoints,
       enhanceCounts: { ...run.enhanceCounts },
+      itemBar: [...run.itemBar],
     });
   }
 
@@ -206,8 +207,9 @@ export class RunController {
         heal: item.heal,
         usesPerBattle: item.usesPerBattle,
         remaining: run.getItemRemaining(item.id),
-        enhanceLevel: run.getEnhanceLevel(item.id),
+        equipped: run.isItemEquipped(item.id),
       })),
+      equippedItemIds: [...run.equippedItemIds],
       enhanceCounts: { ...run.enhanceCounts },
       enhanceMax: this.config.upgrades.enhancement.maxLevel,
       gold: run.gold,
@@ -272,7 +274,8 @@ export class RunController {
 
     if (!map.completedNodeIds.includes(nodeId)) map.completedNodeIds.push(nodeId);
     this.nodeId = nodeId;
-    this.shopSession = null;
+    // 商店会话在离开商店后保留，直到玩家选择下一个节点。
+    if (node.type !== 'shop') this.shopSession = null;
 
     // 只有 Boss 节点完成才进入下一层。
     if (node.type === 'boss') this.advanceFloor();
@@ -376,6 +379,12 @@ export class RunController {
     return this.shopSession;
   }
 
+  // 选择下一个节点时调用：丢弃上一家商店的货架、刷新与购买记录。
+  resetShopSession() {
+    this.shopSession = null;
+    this.shopRng = null;
+  }
+
   // 商店随机走种子化 Rng，与会话同生命周期；禁止裸 Math.random。
   ensureShopRng() {
     if (!this.shopRng) this.shopRng = new Rng(seedFromString(`${this.seed}:shop`));
@@ -469,6 +478,14 @@ export class RunController {
     if (offer.kind === 'weapon' && run.ownedWeaponIds.includes(offer.weaponId)) {
       return { ok: false, reason: 'owned' };
     }
+    // 秘传书必须有一个已解锁且未满级的目标，否则不扣金币。
+    if (offer.kind === 'upgradeSkill' && !this.hasTomeTarget(run)) {
+      return { ok: false, reason: 'noTarget' };
+    }
+    // 战斗消耗道具按个数占道具栏；栏位已满时购买失败，不扣金币。
+    if (offer.kind === 'item' && offer.mode === 'bar' && !run.hasItemBarSpace()) {
+      return { ok: false, reason: 'barFull' };
+    }
     if (run.gold < offer.price) return { ok: false, reason: 'gold' };
 
     run.gold -= offer.price;
@@ -497,6 +514,8 @@ export class RunController {
         if (offer.mode === 'immediate') {
           const item = this.config.items.items.find((entry) => entry.id === offer.itemId);
           run.healNow(item?.heal ?? 0);
+        } else if (offer.mode === 'bar') {
+          run.addToItemBar(offer.itemId);
         } else {
           run.addItem(offer.itemId, 1);
         }
@@ -508,7 +527,8 @@ export class RunController {
         run.skillPoints += offer.amount ?? 1;
         return;
       case 'upgradeSkill':
-        this.applyRandomSkillUpgrade(run);
+        // 购买后由技能树界面指定一个已解锁节点升至满级，先记一本秘传书。
+        run.addSkillTome();
         return;
       case 'respec':
         this.applyRespec(run, offer.refundRate ?? 0.8);
@@ -527,18 +547,28 @@ export class RunController {
     }
   }
 
-  // 秘传书：随机把一本已解锁且未满级的技能 +1 级；没有可用目标时折算为 1 点技能点。
-  applyRandomSkillUpgrade(run) {
-    const candidates = this.config.skills.skills.filter((skill) => {
+  // 秘传书：把指定技能直接升到满级；只对已解锁（等级 > 0）且未满级的技能生效。
+  useSkillTome(skillId) {
+    const run = this.ensureRun();
+    if (run.skillTomes <= 0) return { ok: false, reason: 'none' };
+    const skill = this.config.skills.skills.find((entry) => entry.id === skillId);
+    if (!skill) return { ok: false, reason: 'unknown' };
+
+    const level = run.skillLevels[skillId] ?? 0;
+    if (level <= 0) return { ok: false, reason: 'locked' };
+    if (level >= skill.maxLevel) return { ok: false, reason: 'max' };
+
+    run.consumeSkillTome();
+    run.skillLevels[skillId] = skill.maxLevel;
+    this.persist();
+    return { ok: true, snapshot: this.getSkillTreeSnapshot() };
+  }
+
+  hasTomeTarget(run) {
+    return this.config.skills.skills.some((skill) => {
       const level = run.skillLevels[skill.id] ?? 0;
-      return level > 0 && level < (skill.maxLevel ?? 1);
+      return level > 0 && level < skill.maxLevel;
     });
-    if (candidates.length === 0) {
-      run.skillPoints += 1;
-      return;
-    }
-    const pick = candidates[this.ensureShopRng().int(0, candidates.length - 1)];
-    run.skillLevels[pick.id] = (run.skillLevels[pick.id] ?? 0) + 1;
   }
 
   // 洗髓丹：清空技能树，按已消耗点数返还 refundRate（向下取整）。
@@ -583,6 +613,7 @@ export class RunController {
     return deepClone({
       points: run.skillPoints,
       skillLevels: run.skillLevels,
+      tomes: run.skillTomes,
       skills: this.config.skills.skills,
     });
   }
@@ -599,7 +630,8 @@ export class RunController {
     const missing = (skill.prerequisiteIds ?? []).filter((prerequisiteId) => {
       const prerequisite = this.config.skills.skills.find((entry) => entry.id === prerequisiteId);
       if (!prerequisite) return true;
-      return (run.skillLevels[prerequisiteId] ?? 0) < prerequisite.maxLevel;
+      // 前置技能点亮（≥ 1 级）即可解锁下一阶，不要求前置升满。
+      return (run.skillLevels[prerequisiteId] ?? 0) < 1;
     });
     if (missing.length > 0) return { ok: false, reason: 'locked', missing };
     if (run.skillPoints < skill.costPerLevel) return { ok: false, reason: 'points' };
@@ -625,6 +657,34 @@ export class RunController {
     if (!run.consumeEnhanceCount(category)) return { ok: false, reason: 'count' };
 
     run.addEnhanceLevel(weaponId, 1);
+    this.persist();
+    return { ok: true, snapshot: this.getInventorySnapshot() };
+  }
+
+  // ---- 背包药品装备 ---------------------------------------------------
+
+  // 已装备则卸下；否则装入第一个空槽。战斗内由 UI 禁用手柄，不在此判断。
+  // 丢弃顶部道具栏中的道具；战斗中与战斗外都允许。
+  discardItemBarSlot(index) {
+    const run = this.ensureRun();
+    const itemId = run.removeItemBarSlot(index);
+    if (!itemId) return { ok: false, reason: 'empty' };
+    this.persist();
+    return { ok: true, snapshot: this.getHudSnapshot() };
+  }
+
+  toggleEquipItem(itemId) {
+    const run = this.ensureRun();
+    const item = this.config.items.items.find((entry) => entry.id === itemId);
+    if (!item) return { ok: false, reason: 'unknown' };
+
+    if (run.isItemEquipped(itemId)) {
+      run.unequipItem(itemId);
+      this.persist();
+      return { ok: true, snapshot: this.getInventorySnapshot() };
+    }
+    if (run.getItemRemaining(itemId) <= 0) return { ok: false, reason: 'empty' };
+    if (!run.equipItem(itemId)) return { ok: false, reason: 'noSlot' };
     this.persist();
     return { ok: true, snapshot: this.getInventorySnapshot() };
   }

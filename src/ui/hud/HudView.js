@@ -1,10 +1,13 @@
-// 顶部 HUD：背包 / 头像（技能树）/ 血量 / 杀气 / 金币 / 三类强化次数 / 设置。
+// 顶部 HUD：背包 / 头像（技能树）/ 血量 / 杀气 / 金币 / 两类武器强化次数 / 设置。
 // 只渲染 RunController 提供的快照，不计算任何属性或结算。
 
 export class HudView {
-  constructor({ container, texts, onAction }) {
+  constructor({ container, config, texts, onAction }) {
+    this.config = config;
     this.texts = texts;
     this.onAction = onAction;
+    this.itemMap = new Map((config.items?.items ?? []).map((item) => [item.id, item]));
+    this.itemSlots = [];
     this.build(container);
   }
 
@@ -70,7 +73,6 @@ export class HudView {
     const categories = [
       { key: 'normalWeapon', labelKey: 'hud.enhance.normal' },
       { key: 'specialWeapon', labelKey: 'hud.enhance.special' },
-      { key: 'item', labelKey: 'hud.enhance.item' },
     ];
     this.enhanceEl.innerHTML = '';
     this.enhanceValues = new Map();
@@ -88,15 +90,151 @@ export class HudView {
     }
   }
 
-  // 预留三个道具栏位，后续由快照填充获得的道具；现在只占位。
+  // 道具栏：存放商店购买的战斗消耗道具，按个数占格；槽数来自配置。
+  // 悬停显示功能说明，点击弹出「使用 / 丢弃」菜单。
   buildItemSlots() {
     this.itemsEl.innerHTML = '';
-    for (let index = 0; index < 3; index += 1) {
-      const slot = document.createElement('span');
+    this.itemSlots = [];
+    const slotCount = this.config.battleConfig.itemBar.slotCount;
+    for (let index = 0; index < slotCount; index += 1) {
+      const slot = document.createElement('button');
+      slot.type = 'button';
       slot.className = 'hud__item-slot';
       slot.dataset.slot = String(index);
+      slot.addEventListener('click', () => this.openItemMenu(index, slot));
+      slot.addEventListener('mouseenter', () => this.showItemTip(index, slot));
+      slot.addEventListener('focus', () => this.showItemTip(index, slot));
+      slot.addEventListener('mouseleave', () => this.hideItemTip());
+      slot.addEventListener('blur', () => this.hideItemTip());
       this.itemsEl.appendChild(slot);
+      this.itemSlots.push(slot);
     }
+
+    // 点击菜单外部或按 Esc 关闭道具菜单。
+    document.addEventListener('pointerdown', (event) => {
+      if (this.itemMenu && !this.itemMenu.contains(event.target)) this.closeItemMenu();
+    }, true);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') this.closeItemMenu();
+    });
+  }
+
+  getBarItem(index) {
+    const itemId = this.itemBarIds?.[index];
+    if (!itemId) return null;
+    return this.itemMap.get(itemId) ?? { id: itemId, name: itemId };
+  }
+
+  describeItem(item) {
+    const lines = [];
+    if (Number(item.heal) > 0) {
+      lines.push(this.t('hud.itemBar.heal', { value: item.heal }));
+    }
+    if (Number(item.enemyRageCut) > 0) {
+      lines.push(this.t('hud.itemBar.rageCut', { value: item.enemyRageCut }));
+    }
+    // 没有可结构化描述的数值时（符咒等），读配置里的说明文案。
+    if (lines.length === 0 && item.desc) lines.push(item.desc);
+    return lines;
+  }
+
+  ensureItemTip() {
+    if (this.itemTip) return;
+    this.itemTip = document.createElement('div');
+    this.itemTip.className = 'hud-item-tip';
+    this.itemTip.hidden = true;
+    document.body.appendChild(this.itemTip);
+  }
+
+  showItemTip(index, slot) {
+    const item = this.getBarItem(index);
+    if (!item) return;
+    this.ensureItemTip();
+    this.itemTip.innerHTML = '';
+    const title = document.createElement('strong');
+    title.textContent = item.name;
+    this.itemTip.appendChild(title);
+    for (const line of this.describeItem(item)) {
+      const row = document.createElement('div');
+      row.textContent = line;
+      this.itemTip.appendChild(row);
+    }
+    if (!this.itemBarUsable) {
+      const locked = document.createElement('div');
+      locked.className = 'hud-item-tip__locked';
+      locked.textContent = this.texts['hud.itemBar.locked'];
+      this.itemTip.appendChild(locked);
+    }
+    this.itemTip.hidden = false;
+    const rect = slot.getBoundingClientRect();
+    const width = this.itemTip.offsetWidth;
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 8));
+    this.itemTip.style.left = `${left}px`;
+    this.itemTip.style.top = `${rect.bottom + 6}px`;
+  }
+
+  hideItemTip() {
+    if (this.itemTip) this.itemTip.hidden = true;
+  }
+
+  openItemMenu(index, slot) {
+    const item = this.getBarItem(index);
+    if (!item) return;
+    this.hideItemTip();
+    this.closeItemMenu();
+
+    const menu = document.createElement('div');
+    menu.className = 'hud-item-menu';
+
+    const title = document.createElement('strong');
+    title.className = 'hud-item-menu__title';
+    title.textContent = item.name;
+    menu.appendChild(title);
+
+    for (const line of this.describeItem(item)) {
+      const row = document.createElement('div');
+      row.className = 'hud-item-menu__desc';
+      row.textContent = line;
+      menu.appendChild(row);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'hud-item-menu__actions';
+
+    const use = document.createElement('button');
+    use.type = 'button';
+    use.className = 'hud-item-menu__button';
+    use.textContent = this.texts['hud.itemBar.use'];
+    use.disabled = !this.itemBarUsable;
+    if (use.disabled) use.title = this.texts['hud.itemBar.locked'];
+    use.addEventListener('click', () => {
+      this.closeItemMenu();
+      this.onAction?.('itemBarUse', index);
+    });
+
+    const discard = document.createElement('button');
+    discard.type = 'button';
+    discard.className = 'hud-item-menu__button hud-item-menu__button--danger';
+    discard.textContent = this.texts['hud.itemBar.discard'];
+    discard.addEventListener('click', () => {
+      this.closeItemMenu();
+      this.onAction?.('itemBarDiscard', index);
+    });
+
+    actions.append(use, discard);
+    menu.appendChild(actions);
+    document.body.appendChild(menu);
+    this.itemMenu = menu;
+
+    const rect = slot.getBoundingClientRect();
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - menu.offsetWidth / 2, window.innerWidth - menu.offsetWidth - 8));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${rect.bottom + 6}px`;
+  }
+
+  closeItemMenu() {
+    this.itemMenu?.remove();
+    this.itemMenu = null;
   }
 
   render(snapshot) {
@@ -113,5 +251,24 @@ export class HudView {
     for (const [key, element] of this.enhanceValues) {
       element.textContent = String(snapshot.enhanceCounts?.[key] ?? 0);
     }
+
+    const itemBar = snapshot.itemBar ?? [];
+    this.itemBarIds = [...itemBar];
+    this.itemBarUsable = Boolean(snapshot.itemBarUsable);
+    this.closeItemMenu();
+    this.itemSlots.forEach((slot, index) => {
+      const itemId = itemBar[index] ?? null;
+      const item = itemId ? this.itemMap.get(itemId) : null;
+      slot.textContent = item?.name ?? itemId ?? '';
+      slot.classList.toggle('is-filled', Boolean(itemId));
+      slot.classList.toggle('is-locked', Boolean(itemId) && !this.itemBarUsable);
+      // 有道具即可点击查看菜单；「使用」是否可用由菜单里的按钮控制。
+      slot.disabled = !itemId;
+      slot.setAttribute('aria-haspopup', itemId ? 'menu' : 'false');
+      slot.title = '';
+    });
+
+    // 浮层需要知道 HUD 实际高度，才能让遮罩从顶部栏下方开始。
+    document.documentElement.style.setProperty('--hud-height', `${this.root.offsetHeight}px`);
   }
 }

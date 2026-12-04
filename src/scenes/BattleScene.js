@@ -81,8 +81,18 @@ export function createBattleScene() {
       returnButton?.classList.add('hidden');
 
       module = ctx.createBattle();
-      presenter = new BattlePresenter({ module, view, config: ctx.config });
+      presenter = new BattlePresenter({
+        module,
+        view,
+        config: ctx.config,
+        // 回放结束后刷新 HUD，保证排布阶段的道具栏「使用」及时解禁。
+        onSettled: () => ctx.refreshHud?.(),
+      });
       module.onResult((payload) => handleResult(payload));
+      // 阶段切换后刷新 HUD，让道具栏的可点用状态跟随排布阶段。
+      module.subscribe((event) => {
+        if (event.type === 'intentRevealed' || event.type === 'battleEnd') ctx.refreshHud?.();
+      });
 
       const enemyCount = Math.min(3, Math.max(1, Number(params.enemies) || 1));
       view.setEnemyCount(enemyCount);
@@ -95,6 +105,33 @@ export function createBattleScene() {
       // 多敌人：按站位从左到右复制同一个 boss，后续接入不同敌人配置时改为不同 id。
       if (enemyCount > 1) input.bossIds = Array.from({ length: enemyCount }, () => input.bossId);
       presenter.start(input);
+      ctx.refreshHud?.();
+    },
+
+    // 顶部道具栏：仅排布阶段可点用，立即生效、不占操作队列。
+    useItemBarSlot(index) {
+      const outcome = module?.useItemBarSlot(index);
+      if (outcome?.ok) {
+        if (!presenter?.playing) view?.render(module.getSnapshot());
+        ctx.refreshHud?.();
+      }
+      return outcome ?? null;
+    },
+
+    canUseItemBar() {
+      const snapshot = module?.getSnapshot?.();
+      return Boolean(snapshot && snapshot.phase === 'PLAYER_PLANNING' && !snapshot.result);
+    },
+
+    getItemBarSnapshot() {
+      return module?.getSnapshot?.()?.itemBar ?? null;
+    },
+
+    // 战斗中丢弃道具：同步战斗内快照，避免战斗结束回写时复活该道具。
+    discardItemBarSlot(index) {
+      const outcome = module?.discardItemBarSlot?.(index) ?? { ok: false };
+      if (outcome.ok) ctx.refreshHud?.();
+      return outcome;
     },
 
     leave() {

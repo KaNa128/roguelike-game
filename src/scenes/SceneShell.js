@@ -21,6 +21,11 @@ export class SceneShell {
     return this;
   }
 
+  // 场景切换 / 战斗阶段变化后由外部触发，保证 HUD 读到当前场景的快照。
+  refreshHud() {
+    this.hud.render(this.context?.getHudSnapshot?.());
+  }
+
   build() {
     this.root.innerHTML = `
       <div class="scene-shell" data-scene="">
@@ -50,8 +55,21 @@ export class SceneShell {
 
     this.hud = new HudView({
       container: this.root.querySelector('[data-scene-hud]'),
+      config: this.config,
       texts: this.texts,
-      onAction: (action) => this.context?.openOverlay?.(action),
+      onAction: (action, detail) => {
+        if (action === 'itemBarUse') {
+          this.context?.useItemBarSlot?.(detail);
+          this.refreshHud();
+          return;
+        }
+        if (action === 'itemBarDiscard') {
+          this.context?.discardItemBarSlot?.(detail);
+          this.refreshHud();
+          return;
+        }
+        this.context?.openOverlay?.(action);
+      },
     });
   }
 

@@ -210,6 +210,8 @@ export class MapBoardView {
   buildNode(node, coord, snapshot, available, onSelect) {
     const completed = snapshot.completedNodeIds.includes(node.id);
     const current = snapshot.currentNodeId === node.id;
+    // 已完成但仍是当前节点的商店可重新进入。
+    const reenterable = completed && available && node.type === 'shop' && current;
     const shape = CIRCLE_TYPES.has(node.type) ? 'circle' : 'square';
 
     const button = document.createElement('button');
@@ -220,7 +222,8 @@ export class MapBoardView {
     button.classList.toggle('is-available', available && !completed);
     button.classList.toggle('is-completed', completed);
     button.classList.toggle('is-current', current);
-    button.disabled = completed || !available;
+    button.classList.toggle('is-reenterable', reenterable);
+    button.disabled = completed ? !reenterable : !available;
     button.setAttribute(
       'aria-label',
       this.texts[TYPE_GLYPH_KEY[node.type]] ?? node.type,
@@ -238,7 +241,7 @@ export class MapBoardView {
       button.appendChild(badge);
     }
 
-    if (available && !completed) {
+    if (available) {
       button.addEventListener('click', () => onSelect(node));
     }
     return button;

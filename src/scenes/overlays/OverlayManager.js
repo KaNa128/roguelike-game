@@ -35,6 +35,8 @@ export class OverlayManager {
 
     const mask = document.createElement('div');
     mask.className = `overlay-mask overlay-mask--${id}`;
+    // 商店等浮层要求顶部 HUD 不被遮住，遮罩从 HUD 下方开始。
+    if (overlay.keepHud) mask.classList.add('overlay-mask--hud-shared');
 
     const panel = document.createElement('div');
     panel.className = 'overlay-panel';

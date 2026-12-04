@@ -13,6 +13,8 @@ export function simulateRage({
   playerBonuses = null,
   targetIndex = 0,
   specialUses = 0,
+  rageCostReduction = 0,
+  bossRageCutBonus = 0,
 }) {
   const zeroRage = config.battleConfig.player.zeroRage;
 
@@ -91,15 +93,20 @@ export function simulateRage({
     }
 
     const consumesSpecialUse = Boolean(command.resolved?.consumesSpecialUse);
+    // 特殊武器不消耗杀气，因此不受归零 / 锁定影响。
+    const rageFree = Boolean(command.resolved?.rageFree);
     if (consumesSpecialUse && uses <= 0) continue;
 
-    if (payPlayerRage(command.resolved.rageCost) !== 'paid') continue;
+    const cost = Math.max(0, round1(command.resolved.rageCost - rageCostReduction));
+    if (!rageFree && payPlayerRage(cost) !== 'paid') continue;
     if (consumesSpecialUse) uses -= 1;
     executed[step.index] = true;
 
     const enemy = list[targetIndex];
     const bonus = playerBonuses?.get?.(step.index);
-    const cut = round1(command.resolved.bossRageCut + (bonus?.extraBossRageCut ?? 0));
+    const cut = round1(
+      command.resolved.bossRageCut + (bonus?.extraBossRageCut ?? 0) + bossRageCutBonus,
+    );
     cutEnemyRage(enemy, cut);
     if (enemy && enemy.rage <= 0 && !enemy.breaking) enemy.breakPending = true;
   }

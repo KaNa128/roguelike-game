@@ -6,6 +6,7 @@ import { deepClone } from '../utils/deepClone.js';
 import { CommandQueue } from './CommandQueue.js';
 import { RageSystem } from './RageSystem.js';
 import { BlockSystem } from './BlockSystem.js';
+import { BuffSystem } from './BuffSystem.js';
 import { ComboSystem } from './ComboSystem.js';
 import { BossAI } from './BossAI.js';
 import { TurnController, buildSettlementOrder } from './TurnController.js';
@@ -42,6 +43,10 @@ export class BattleEngine {
       battleState,
       emit: (type, payload) => this.emit(type, payload),
     });
+    this.buffSystem = new BuffSystem({
+      battleState,
+      emit: (type, payload) => this.emit(type, payload),
+    });
     this.comboSystem = new ComboSystem({ combos: config.combos.combos });
     // 每个敌人一个 AI / 回合控制器，缩放按各自站位计算。
     this.turnControllers = bossConfigs.map((bossConfig, index) => {
@@ -53,9 +58,9 @@ export class BattleEngine {
     this.resolver = new CombatResolver({
       config,
       battleState,
-      runState,
       rageSystem: this.rageSystem,
       blockSystem: this.blockSystem,
+      buffSystem: this.buffSystem,
       emit: (type, payload) => this.emit(type, payload),
     });
   }
@@ -91,6 +96,7 @@ export class BattleEngine {
     state.switchUsedThisTurn = false;
     this.rageSystem.startTurn();
     this.blockSystem.startTurn();
+    this.buffSystem.beginTurn();
     this.emit('turnStart', { meta: { turn: state.turn } });
 
     state.phase = 'BOSS_INTENT';
@@ -110,13 +116,13 @@ export class BattleEngine {
 
     state.intent = this.generateIntents();
     state.phaseId = state.intent.items[0]?.phaseId ?? null;
+    // 先切到排布阶段再公开意图，外层收到事件时快照已可操作（道具栏可用性依赖 phase）。
+    state.phase = 'PLAYER_PLANNING';
     if (state.intent.items.length > 0) {
       this.emit('intentRevealed', {
         meta: { phaseId: state.intent.phaseId, items: deepClone(state.intent.items) },
       });
     }
-
-    state.phase = 'PLAYER_PLANNING';
   }
 
   // 每个存活敌人各自生成 2~3 条意图，按从左到右拼成一条加长队列。
@@ -303,8 +309,20 @@ export class BattleEngine {
     });
 
     if (state.player.hp <= 0) {
-      state.result = 'lose';
-      return;
+      // 保命丹：每场首次致死改为保留 1 点生命。
+      const saved = this.buffSystem.consumeDeathSave();
+      if (saved) {
+        state.player.hp = 1;
+        this.emit('heal', {
+          actor: 'player',
+          target: 'player',
+          value: 1,
+          meta: { hpBefore: 0, hpAfter: 1, reason: 'deathSave', itemId: saved.itemId },
+        });
+      } else {
+        state.result = 'lose';
+        return;
+      }
     }
 
     if (state.enemies.every((enemy) => enemy.defeated)) {
@@ -344,7 +362,7 @@ export class BattleEngine {
       this.emit('breakEnd', { actor: 'boss', meta: { turn: state.turn, bossIndex: index } });
     });
 
-    // 预留: Buff / Debuff 计时在 EffectSystem 接入后于此处递减
+    this.buffSystem.endTurn();
 
     this.emit('turnEnd', { meta: { turn: state.turn } });
   }
@@ -375,8 +393,7 @@ export class BattleEngine {
       return { kind: 'attack', weaponId: specialGroup.weaponId, attackType: 'normal' };
     }
 
-    const itemGroup = panel.itemGroup.find((group) => group.key === panelKey);
-    if (itemGroup) return { kind: 'item', itemId: itemGroup.itemId };
+    // 药品键位不再生成操作指令：4.x 由 usePotionSlot 即时使用。
 
     if (panelKey === panel.defendKey) return { kind: 'defend' };
     if (panelKey === panel.switchKey) return { kind: 'switch' };
@@ -399,24 +416,12 @@ export class BattleEngine {
           damage: round1(attack.damage),
           rageCost: round1(attack.rageCost),
           bossRageCut: round1(attack.bossRageCut),
-          consumesSpecialUse: binding.attackType === 'special' && weapon.category === 'normal',
+          // 只有特殊武器（巨斧 / 弓箭）消耗每场共享次数；不耗杀气。
+          consumesSpecialUse: weapon.category === 'special',
+          rageFree: weapon.category === 'special',
           heal: null,
         },
         effects: [...(attack.effects || [])],
-      };
-    }
-
-    if (binding.kind === 'item') {
-      const item = this.itemsById.get(binding.itemId);
-      if (!item) throw new Error(`面板 ${panelKey} 指向未知药品：${binding.itemId}`);
-      return {
-        kind: 'item',
-        panelKey,
-        weaponId: null,
-        attackType: null,
-        sourceId: item.id,
-        resolved: { ...EMPTY_RESOLVED, heal: round1(item.heal) },
-        effects: [],
       };
     }
 
@@ -462,12 +467,6 @@ export class BattleEngine {
     if (!planning) return availability;
 
     const queued = this.commandQueue.snapshot();
-    const plannedItems = {};
-    for (const command of queued) {
-      if (command.kind === 'item') {
-        plannedItems[command.sourceId] = (plannedItems[command.sourceId] || 0) + 1;
-      }
-    }
 
     // 每次候选操作都追加到队尾做一次完整推演：只有推演中「真正被执行」才允许入队。
     const forecastFor = (commands) => {
@@ -482,6 +481,8 @@ export class BattleEngine {
         playerBonuses: bonuses,
         targetIndex: state.targetIndex,
         specialUses: state.specialUses.remaining,
+        rageCostReduction: this.buffSystem.total('player', 'rageCostReduction'),
+        bossRageCutBonus: this.buffSystem.total('player', 'bossRageCut'),
       });
     };
 
@@ -506,11 +507,10 @@ export class BattleEngine {
     for (const group of panel.specialGroup) {
       availability[group.key] = canAttack(group.weaponId, 'normal');
     }
-    for (const group of panel.itemGroup) {
-      if (!group.itemId) continue;
-      const remaining = this.runState.getItemRemaining(group.itemId);
-      availability[group.key] = remaining - (plannedItems[group.itemId] || 0) > 0;
-    }
+    panel.itemGroup.forEach((group, index) => {
+      const itemId = this.runState.getEquippedItemId(index);
+      availability[group.key] = Boolean(itemId) && this.runState.getItemRemaining(itemId) > 0;
+    });
 
     const hasSwitchQueued = queued.some((command) => command.kind === 'switch');
     const queuedDefends = queued.filter((command) => command.kind === 'defend').length;
@@ -549,9 +549,108 @@ export class BattleEngine {
     return { ok: Boolean(removed), command: removed };
   }
 
+  // 顶部道具栏：仅在玩家排布阶段可点用；立即生效，不占操作队列。
+  useItemBarSlot(index) {
+    const state = this.battleState;
+    if (!state || state.result) return { ok: false, reason: 'ended' };
+    if (state.phase !== 'PLAYER_PLANNING') return { ok: false, reason: 'phase' };
+    const itemId = this.runState.removeItemBarSlot(index);
+    if (!itemId) return { ok: false, reason: 'empty' };
+    this.applyConsumableEffect(itemId, { slot: index, source: 'itemBar' });
+    return { ok: true, snapshot: this.getSnapshot() };
+  }
+
+  // 药品槽（4.1 / 4.2）：点击立即使用并消耗次数，不进入操作队列。
+  usePotionSlot(index) {
+    const state = this.battleState;
+    if (!state || state.result) return { ok: false, reason: 'ended' };
+    if (state.phase !== 'PLAYER_PLANNING') return { ok: false, reason: 'phase' };
+    const itemId = this.runState.getEquippedItemId(index);
+    if (!itemId) return { ok: false, reason: 'empty' };
+    if (!this.runState.consumeItem(itemId)) return { ok: false, reason: 'empty' };
+    this.applyConsumableEffect(itemId, { slot: index, source: 'potion' });
+    return { ok: true, itemId, snapshot: this.getSnapshot() };
+  }
+
+  // 回血 / 立刻削气 / battleEffects 的公共结算；药品与道具栏共用。
+  applyConsumableEffect(itemId, meta = {}) {
+    const state = this.battleState;
+    const item = this.itemsById.get(itemId);
+    const heal = round1(item?.heal ?? 0);
+    if (heal > 0) {
+      const player = state.player;
+      const before = player.hp;
+      player.hp = round1(Math.min(player.maxHp, round1(before + heal)));
+      // 满血时不派发 0 点治疗事件，保留道具已使用的提示即可。
+      if (player.hp !== before) {
+        this.emit('heal', {
+          actor: 'player',
+          target: 'player',
+          value: round1(player.hp - before),
+          meta: {
+            itemId,
+            name: item?.name ?? itemId,
+            hpBefore: before,
+            hpAfter: player.hp,
+            ...meta,
+          },
+        });
+      }
+    }
+
+    const rageCut = round1(item?.enemyRageCut ?? 0);
+    if (rageCut > 0) {
+      const current = state.enemies[state.targetIndex];
+      const targetIndex = current && !current.defeated
+        ? state.targetIndex
+        : state.enemies.findIndex((enemy) => !enemy.defeated);
+      const enemy = state.enemies[targetIndex];
+      if (enemy) {
+        const result = this.rageSystem.cutBossRage(enemy, rageCut);
+        if (result.before !== result.after) {
+          this.emit('rageChange', {
+            actor: 'player',
+            target: 'boss',
+            value: round1(result.after - result.before),
+            meta: {
+              side: 'boss',
+              before: result.before,
+              after: result.after,
+              reason: 'item',
+              bossIndex: targetIndex,
+              itemId,
+            },
+          });
+        }
+        // 归零后沿用现有破防规则：本回合跳过剩余意图，下回合轮空。
+        if (result.zeroed && !enemy.breaking) enemy.breakPending = true;
+      }
+    }
+
+    // 符咒 / 持续类道具：把配置中的战斗效果转为运行时 Buff。
+    if (item?.battleEffects?.length) this.buffSystem.applyItem(item);
+    this.emit('itemUsed', {
+      actor: 'player',
+      target: 'player',
+      meta: { itemId, name: item?.name ?? itemId, ...meta },
+    });
+  }
+
+  discardItemBarSlot(index) {
+    const itemId = this.runState.removeItemBarSlot(index);
+    if (!itemId) return { ok: false, reason: 'empty' };
+    return { ok: true, snapshot: this.getSnapshot() };
+  }
+
   getSnapshot() {
     const state = this.battleState;
     const target = state.enemies[state.targetIndex] ?? state.enemies[0];
+    // 面板展示的实际耗气：叠加凝神散等整场减耗 Buff，UI 不自行计算。
+    const panelState = this.getPanelState();
+    const activeWeapon = this.weaponsById.get(panelState.activeWeaponId);
+    const costReduction = this.buffSystem.total('player', 'rageCostReduction');
+    const costOf = (type) =>
+      Math.max(0, round1((activeWeapon?.attacks?.[type]?.rageCost ?? 0) - costReduction));
     return {
       turn: state.turn,
       phase: state.phase,
@@ -593,9 +692,14 @@ export class BattleEngine {
       },
       intent: deepClone(state.intent),
       queue: this.commandQueue.snapshot(),
+      itemBar: [...this.runState.itemBar],
       panel: {
-        ...this.getPanelState(),
+        ...panelState,
         normalWeapons: [...this.runState.normalWeapons],
+        itemIds: [...this.runState.equippedItemIds],
+        attackCosts: { normal: costOf('normal'), special: costOf('special') },
+        // 悬停预览：按键 → 该操作在当前队列下会产生的数值，UI 只格式化不计算。
+        previews: this.getPanelPreviews(),
       },
       equipment: {
         normalWeapons: [...this.runState.normalWeapons],
@@ -616,6 +720,70 @@ export class BattleEngine {
     };
   }
 
+  // 面板按键的数值预览：把候选操作接到当前队列末尾，复用连招与 Buff 规则计算。
+  getPanelPreviews() {
+    const state = this.battleState;
+    const panel = this.config.battleConfig.panel;
+    const previews = {};
+    if (state.phase !== 'PLAYER_PLANNING' || state.result) return previews;
+
+    const queued = this.commandQueue.snapshot();
+    const target = this.currentTarget();
+    const enemyDamageTaken = this.buffSystem.total('boss', 'enemyDamageTaken');
+    const bossRageCutBonus = this.buffSystem.total('player', 'bossRageCut');
+    const costReduction = this.buffSystem.total('player', 'rageCostReduction');
+    const comboDamage = this.buffSystem.total('player', 'comboDamage');
+
+    const addAttack = (binding, key) => {
+      const command = this.buildCommand(binding, key);
+      const { bonuses } = this.comboSystem.matchPlayer([...queued, command], {
+        bossId: target?.id,
+      });
+      const bonus = bonuses.get(queued.length) ?? null;
+      previews[key] = {
+        kind: 'attack',
+        weaponId: command.weaponId,
+        attackType: command.attackType,
+        damage: round1(
+          command.resolved.damage * (bonus?.damageMultiplier ?? 1) +
+            (bonus ? comboDamage : 0) +
+            enemyDamageTaken,
+        ),
+        rageCost: command.resolved.rageFree
+          ? 0
+          : Math.max(0, round1(command.resolved.rageCost - costReduction)),
+        bossRageCut: round1(
+          command.resolved.bossRageCut + (bonus?.extraBossRageCut ?? 0) + bossRageCutBonus,
+        ),
+        consumesSpecialUse: Boolean(command.resolved.consumesSpecialUse),
+        comboName: bonus?.name ?? null,
+      };
+    };
+
+    for (const group of panel.normalGroup) {
+      const weaponId = this.runState.normalWeapons[group.slot - 1];
+      addAttack({ kind: 'attack', weaponId, attackType: 'normal' }, group.keys.normal);
+      addAttack({ kind: 'attack', weaponId, attackType: 'special' }, group.keys.special);
+    }
+    for (const group of panel.specialGroup) {
+      addAttack({ kind: 'attack', weaponId: group.weaponId, attackType: 'normal' }, group.key);
+    }
+
+    const queuedDefends = queued.filter((command) => command.kind === 'defend').length;
+    previews[panel.defendKey] = {
+      kind: 'defend',
+      blockGain: this.config.battleConfig.player.block.gainPerUse,
+      usesRemaining: Math.max(0, state.player.blockUsesRemaining - queuedDefends),
+    };
+
+    previews[panel.switchKey] = {
+      kind: 'switch',
+      toWeaponId: this.getPanelState().currentOrder[1] ?? null,
+    };
+
+    return previews;
+  }
+
   // 排布阶段的杀气预演结果，用于 UI 提前展示结算后的剩余杀气。
   getRageForecast() {
     const state = this.battleState;
@@ -632,11 +800,14 @@ export class BattleEngine {
       playerBonuses: bonuses,
       targetIndex: state.targetIndex,
       specialUses: state.specialUses.remaining,
+      rageCostReduction: this.buffSystem.total('player', 'rageCostReduction'),
+      bossRageCutBonus: this.buffSystem.total('player', 'bossRageCut'),
     });
     return {
       playerRage: sim.playerRage,
       playerRageLocked: sim.playerRageLocked,
       enemies: sim.enemies,
+      specialUsesRemaining: sim.specialUsesRemaining,
     };
   }
 }

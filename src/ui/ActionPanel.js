@@ -2,12 +2,16 @@
 // 普通武器只渲染当前手持的一对按钮：1.1 在上、1.2 在下，
 // 切换入队后同一对按钮原地变为 2.1 / 2.2，撤回后恢复。
 
+import { attachTooltip } from './Tooltip.js';
+import { toFixed1 } from '../utils/math.js';
+
 export class ActionPanel {
   constructor({ container, config, texts, onKey, onInventory }) {
     this.config = config;
     this.texts = texts;
     this.onKey = onKey;
     this.onInventory = onInventory;
+    this.lastSnapshot = null;
     this.buttons = [];
     this.staticButtons = new Map();
     this.interactive = false;
@@ -18,6 +22,14 @@ export class ActionPanel {
     this.root.className = 'action-panel';
     this.build();
     container.appendChild(this.root);
+  }
+
+  t(key, vars = {}) {
+    let template = this.texts[key] ?? key;
+    for (const [name, value] of Object.entries(vars)) {
+      template = template.replaceAll(`{${name}}`, String(value));
+    }
+    return template;
   }
 
   createButton(key, extraClass = '') {
@@ -62,11 +74,16 @@ export class ActionPanel {
 
     this.normalButton = this.createButton('', 'action-button--normal');
     this.specialButton = this.createButton('', 'action-button--special');
+    // 键位会随切换变化，悬停时按按钮当前键位取预览。
+    attachTooltip(this.normalButton, () => this.attackTip(this.normalButton.dataset.key));
+    attachTooltip(this.specialButton, () => this.attackTip(this.specialButton.dataset.key));
 
     const weaponRow = document.createElement('div');
     weaponRow.className = 'panel-weapon__row';
     this.switchButton = this.createButton(panel.switchKey, 'action-button--switch');
     this.defendButton = this.createButton(panel.defendKey, 'action-button--defend');
+    attachTooltip(this.switchButton, () => this.switchTip());
+    attachTooltip(this.defendButton, () => this.defendTip());
     weaponRow.append(this.switchButton, this.defendButton);
 
     normalSection.append(this.normalTitle, this.normalButton, weaponRow, this.specialButton);
@@ -85,7 +102,9 @@ export class ActionPanel {
     const specialStack = document.createElement('div');
     specialStack.className = 'panel-stack';
     for (const group of panel.specialGroup) {
-      specialStack.appendChild(this.createButton(group.key, 'action-button--special'));
+      const button = this.createButton(group.key, 'action-button--special');
+      attachTooltip(button, () => this.attackTip(group.key));
+      specialStack.appendChild(button);
     }
     specialSection.appendChild(specialStack);
 
@@ -94,9 +113,11 @@ export class ActionPanel {
     itemSection.className = 'panel-section panel-section--item';
     const itemStack = document.createElement('div');
     itemStack.className = 'panel-stack';
-    for (const group of panel.itemGroup) {
-      itemStack.appendChild(this.createButton(group.key, 'action-button--item'));
-    }
+    panel.itemGroup.forEach((group, index) => {
+      const button = this.createButton(group.key, 'action-button--item');
+      attachTooltip(button, () => this.itemTip(index));
+      itemStack.appendChild(button);
+    });
     itemSection.appendChild(itemStack);
 
     // 第四列：撤回 / 出招
@@ -121,7 +142,86 @@ export class ActionPanel {
     button.textContent = text;
   }
 
+  // 攻击按键预览：数值全部来自引擎快照 panel.previews，这里只做文案拼装。
+  attackTip(key) {
+    const snapshot = this.lastSnapshot;
+    const preview = snapshot?.panel?.previews?.[key];
+    if (!snapshot || snapshot.result || !preview) return '';
+    const weapon = this.weaponMap.get(preview.weaponId);
+    const attack = weapon?.attacks?.[preview.attackType];
+    const lines = [
+      this.t('tooltip.attackTitle', {
+        weapon: weapon?.name ?? preview.weaponId,
+        attack: attack?.name ?? preview.attackType ?? '',
+      }),
+      this.t('tooltip.damage', { value: toFixed1(preview.damage) }),
+    ];
+    if (preview.consumesSpecialUse) {
+      lines.push(this.texts['tooltip.rageFree']);
+    } else {
+      lines.push(this.t('tooltip.rageCost', { value: toFixed1(preview.rageCost) }));
+    }
+    lines.push(this.t('tooltip.bossRageCut', { value: toFixed1(preview.bossRageCut) }));
+    if (preview.consumesSpecialUse) {
+      const left = snapshot.rageForecast?.specialUsesRemaining ?? snapshot.specialUses.remaining;
+      lines.push(this.texts['tooltip.specialUse']);
+      lines.push(this.t('tooltip.specialUsesLeft', { n: left }));
+    }
+    if (preview.comboName) {
+      lines.push(this.t('tooltip.comboPreview', { name: preview.comboName }));
+    }
+    return lines.join('\n');
+  }
+
+  defendTip() {
+    const snapshot = this.lastSnapshot;
+    const preview = snapshot?.panel?.previews?.[this.defendButton?.dataset.key];
+    if (!snapshot || snapshot.result || !preview) return this.texts['tooltip.defend'];
+    const lines = [this.texts['tooltip.defend']];
+    if (Number(preview.blockGain) > 0) {
+      lines.push(this.t('tooltip.blockGain', { value: toFixed1(preview.blockGain) }));
+    }
+    if (Number.isFinite(preview.usesRemaining)) {
+      lines.push(this.t('tooltip.usesLeft', { n: preview.usesRemaining }));
+    }
+    return lines.join('\n');
+  }
+
+  switchTip() {
+    const snapshot = this.lastSnapshot;
+    const preview = snapshot?.panel?.previews?.[this.switchButton?.dataset.key];
+    if (!snapshot || snapshot.result || !preview?.toWeaponId) return this.texts['tooltip.switch'];
+    const weapon = this.weaponMap.get(preview.toWeaponId);
+    return [
+      this.texts['tooltip.switch'],
+      this.t('tooltip.switchTo', { name: weapon?.name ?? preview.toWeaponId }),
+    ].join('\n');
+  }
+
+  itemTip(index) {
+    const snapshot = this.lastSnapshot;
+    if (!snapshot || snapshot.result) return '';
+    const itemId = snapshot.panel?.itemIds?.[index];
+    if (!itemId) return '';
+    const item = this.itemMap.get(itemId);
+    if (!item) return itemId;
+    const lines = [item.name];
+    if (Number(item.heal) > 0) {
+      lines.push(this.t('hud.itemBar.heal', { value: toFixed1(item.heal) }));
+    }
+    if (Number(item.enemyRageCut) > 0) {
+      lines.push(this.t('hud.itemBar.rageCut', { value: toFixed1(item.enemyRageCut) }));
+    }
+    if (item.desc) lines.push(item.desc);
+    const remaining = snapshot.items?.find((entry) => entry.id === itemId)?.remaining;
+    if (Number.isFinite(remaining)) {
+      lines.push(this.t('inventory.uses', { n: remaining }));
+    }
+    return lines.join('\n');
+  }
+
   render(snapshot) {
+    this.lastSnapshot = snapshot;
     const panel = this.config.battleConfig.panel;
     const { activeSlot, activeWeaponId, switchCooldownRemaining } = snapshot.panel;
 
@@ -133,37 +233,46 @@ export class ActionPanel {
       .replace('{key}', String(group.slot))
       .replace('{name}', weapon?.name ?? '—');
 
+    // 普通武器的普攻与特殊攻击都只看杀气，不显示次数。
+    const costs = snapshot.panel.attackCosts ?? { normal: 0, special: 0 };
     this.normalButton.dataset.key = group.keys.normal;
     this.specialButton.dataset.key = group.keys.special;
-    this.setButtonLabel(this.normalButton, `${group.keys.normal} ${this.texts['panel.normal']}`);
+    this.setButtonLabel(
+      this.normalButton,
+      `${group.keys.normal} ${this.texts['panel.normal']} · ${this.t('panel.rageCost', { value: costs.normal })}`,
+    );
     this.setButtonLabel(
       this.specialButton,
-      `${group.keys.special} ${this.texts['panel.special']} (${snapshot.specialUses.remaining})`,
+      `${group.keys.special} ${this.texts['panel.special']} · ${this.t('panel.rageCost', { value: costs.special })}`,
     );
 
+    // 特殊武器共用每场次数池；展示推演后的剩余次数，入队后即时减少。
+    const specialLeft = snapshot.rageForecast?.specialUsesRemaining ?? snapshot.specialUses.remaining;
     for (const groupEntry of panel.specialGroup) {
       const weaponEntry = this.weaponMap.get(groupEntry.weaponId);
       const button = this.staticButtons.get(groupEntry.key);
       if (button) {
         this.setButtonLabel(
           button,
-          `${groupEntry.key} ${weaponEntry?.name ?? groupEntry.weaponId}`,
+          `${groupEntry.key} ${weaponEntry?.name ?? groupEntry.weaponId} (${specialLeft})`,
         );
       }
     }
 
-    for (const groupEntry of panel.itemGroup) {
+    panel.itemGroup.forEach((groupEntry, index) => {
       const button = this.staticButtons.get(groupEntry.key);
-      if (!button) continue;
-      if (!groupEntry.itemId) {
+      if (!button) return;
+      // 键位对应玩家的装备槽，未装备时显示空槽占位。
+      const itemId = snapshot.panel.itemIds?.[index] ?? null;
+      if (!itemId) {
         this.setButtonLabel(button, `${groupEntry.key} ${this.texts['panel.itemEmpty']}`);
-        continue;
+        return;
       }
-      const item = this.itemMap.get(groupEntry.itemId);
-      const runtime = snapshot.items.find((entry) => entry.id === groupEntry.itemId);
+      const item = this.itemMap.get(itemId);
+      const runtime = snapshot.items.find((entry) => entry.id === itemId);
       const remaining = runtime?.remaining ?? 0;
-      this.setButtonLabel(button, `${groupEntry.key} ${item?.name ?? groupEntry.itemId} (${remaining})`);
-    }
+      this.setButtonLabel(button, `${groupEntry.key} ${item?.name ?? itemId} (${remaining})`);
+    });
 
     if (this.switchButton) {
       const cooldown = switchCooldownRemaining > 0 ? ` (${switchCooldownRemaining})` : '';
