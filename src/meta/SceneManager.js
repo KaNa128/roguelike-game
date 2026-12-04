@@ -67,6 +67,8 @@ export class SceneManager {
 
       if (from && from !== sceneId && !replace) this.stack.push(from);
       this.currentSceneId = sceneId;
+      // show 时 currentSceneId 还是旧值，这里补一次 HUD 刷新，确保读到新场景快照。
+      this.host.refreshHud?.();
       this.emitChange({ from, to: sceneId, params });
       return sceneId;
     } finally {

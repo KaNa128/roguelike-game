@@ -23,8 +23,10 @@ function hashRatio(id, salt) {
 }
 
 export class SkillTreeModal {
-  constructor({ texts }) {
+  constructor({ texts, onBack }) {
     this.texts = texts;
+    // 从商店进入时返回键只回到商店，不关闭整个浮层。
+    this.onBack = onBack;
     this.observer = null;
   }
 
@@ -54,8 +56,14 @@ export class SkillTreeModal {
     return (skill.prerequisiteIds ?? []).every((prerequisiteId) => {
       const prerequisite = this.skillsById.get(prerequisiteId);
       if (!prerequisite) return false;
-      return this.isMaxed(prerequisite);
+      // 前置技能点亮（≥ 1 级）即可解锁下一阶。
+      return this.levelOf(prerequisite) >= 1;
     });
+  }
+
+  // 有秘传书时，点击已解锁且未满级的技能会直接升满，不消耗技能点。
+  isTomeMode() {
+    return (this.snapshot.tomes ?? 0) > 0;
   }
 
   render() {
@@ -73,9 +81,21 @@ export class SkillTreeModal {
     back.type = 'button';
     back.className = 'overlay-button';
     back.textContent = this.texts['overlay.skills.back'];
-    back.addEventListener('click', () => this.api.close(null));
+    back.addEventListener('click', () => {
+      if (this.onBack) this.onBack();
+      else this.api.close(null);
+    });
     head.append(points, back);
     this.container.appendChild(head);
+
+    if (this.isTomeMode()) {
+      const hint = document.createElement('p');
+      hint.className = 'skills-modal__tome';
+      hint.textContent = formatText(this.texts, 'overlay.skills.tomeHint', {
+        n: this.snapshot.tomes,
+      });
+      this.container.appendChild(hint);
+    }
 
     if (this.message) {
       const message = document.createElement('p');
@@ -185,6 +205,9 @@ export class SkillTreeModal {
     if (this.isMaxed(skill)) {
       return `${levelText} · ${this.texts['overlay.skills.maxed']}`;
     }
+    if (this.isTomeMode() && level > 0) {
+      return `${levelText} · ${this.texts['overlay.skills.tomeReady']}`;
+    }
     if (!this.isPrerequisiteReady(skill)) return `${levelText} · ${this.texts['overlay.skills.locked']}`;
     return `${levelText} · ${formatText(this.texts, 'overlay.skills.need', {
       cost: skill.costPerLevel,
@@ -283,7 +306,10 @@ export class SkillTreeModal {
     const maxed = this.isMaxed(skill);
     const locked = !this.isPrerequisiteReady(skill);
     const affordable = this.snapshot.points >= skill.costPerLevel;
-    const blocked = maxed || locked || !affordable;
+    const tomeMode = this.isTomeMode();
+    // 秘传书只能用于已解锁（等级 > 0）且未满级的技能。
+    const tomeEligible = level > 0 && !maxed;
+    const blocked = tomeMode ? !tomeEligible : (maxed || locked || !affordable);
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -323,6 +349,10 @@ export class SkillTreeModal {
     button.addEventListener('blur', () => this.hideDetail());
     button.addEventListener('click', (event) => {
       this.showDetail(skill, { x: event.clientX, y: event.clientY });
+      if (tomeMode) {
+        this.useTome(skill, tomeEligible);
+        return;
+      }
       if (!blocked) this.upgrade(skill.id);
     });
     return button;
@@ -360,6 +390,29 @@ export class SkillTreeModal {
       this.message = this.texts['overlay.skills.noPoints'];
     } else if (result.reason === 'locked') {
       this.message = this.texts['overlay.skills.locked'];
+    } else if (result.reason === 'max') {
+      this.message = this.texts['overlay.skills.maxed'];
+    }
+    this.render();
+  }
+
+  useTome(skill, eligible) {
+    if (!eligible) {
+      this.message = this.levelOf(skill) === 0
+        ? this.texts['overlay.skills.tomeOnlyUnlocked']
+        : this.texts['overlay.skills.maxed'];
+      this.render();
+      return;
+    }
+    const result = this.api.ctx.useSkillTome(skill.id);
+    if (result.ok) {
+      this.snapshot = result.snapshot;
+      this.skillsById = new Map(result.snapshot.skills.map((entry) => [entry.id, entry]));
+      this.message = null;
+    } else if (result.reason === 'none') {
+      this.message = this.texts['overlay.skills.tomeNone'];
+    } else if (result.reason === 'locked') {
+      this.message = this.texts['overlay.skills.tomeOnlyUnlocked'];
     } else if (result.reason === 'max') {
       this.message = this.texts['overlay.skills.maxed'];
     }

@@ -96,6 +96,18 @@ export class BattleModule {
     return this.engine.selectTarget(index);
   }
 
+  useItemBarSlot(index) {
+    return this.engine.useItemBarSlot(index);
+  }
+
+  usePotionSlot(index) {
+    return this.engine.usePotionSlot(index);
+  }
+
+  discardItemBarSlot(index) {
+    return this.engine.discardItemBarSlot(index);
+  }
+
   submitPlan() {
     return this.engine.submitPlan();
   }

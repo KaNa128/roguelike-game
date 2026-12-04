@@ -14,6 +14,10 @@ export class RunState {
   constructor({ config, savedData }) {
     this.maxHp = config.battleConfig.player.maxHp;
     this.defaultEnhanceCounts = defaultEnhanceCounts(config);
+    // 战斗面板的药品槽数量由配置决定，装备表按槽位保存 itemId。
+    this.itemSlotCount = config.battleConfig.panel.itemGroup.length;
+    // 顶部道具栏：存放商店购买的战斗消耗道具，按个数占格。
+    this.itemBarSlotCount = config.battleConfig.itemBar.slotCount;
 
     if (savedData) {
       this.hydrate(savedData, config);
@@ -27,9 +31,12 @@ export class RunState {
       for (const item of config.items.items) {
         this.items[item.id] = item.initialCount ?? item.usesPerBattle;
       }
+      this.equippedItemIds = defaultEquippedItems(config, this.items, this.itemSlotCount);
+      this.itemBar = new Array(this.itemBarSlotCount).fill(null);
       this.gold = 0;
       this.skillPoints = 0;
       this.skillLevels = {};
+      this.skillTomes = 0;
       this.enhanceCounts = { ...this.defaultEnhanceCounts };
       this.enhanceLevels = {};
       this.maxRageBonus = 0;
@@ -96,6 +103,17 @@ export class RunState {
         ? { ...savedData.enhanceLevels }
         : {};
     this.maxRageBonus = Number.isFinite(savedData.maxRageBonus) ? savedData.maxRageBonus : 0;
+    // 秘传书存量：购买后未选择技能时保留，刷新页面后仍可使用。
+    this.skillTomes = Number.isInteger(savedData.skillTomes) && savedData.skillTomes > 0
+      ? savedData.skillTomes
+      : 0;
+    this.equippedItemIds = normalizeEquippedItems(
+      savedData.equippedItemIds,
+      config,
+      this.items,
+      this.itemSlotCount,
+    );
+    this.itemBar = normalizeItemBar(savedData.itemBar, config, this.itemBarSlotCount);
 
     // 装备必须真实存在且类别匹配，避免 UI 拿到未知武器。
     const weaponIds = new Set(config.weapons.weapons.map((weapon) => weapon.id));
@@ -123,6 +141,69 @@ export class RunState {
 
   addItem(itemId, amount = 1) {
     this.items[itemId] = this.getItemRemaining(itemId) + amount;
+  }
+
+  // ---- 秘传书 ---------------------------------------------------------
+
+  addSkillTome() {
+    this.skillTomes += 1;
+  }
+
+  consumeSkillTome() {
+    if (this.skillTomes <= 0) return false;
+    this.skillTomes -= 1;
+    return true;
+  }
+
+  // ---- 药品装备槽 -----------------------------------------------------
+
+  getEquippedItemId(slotIndex) {
+    return this.equippedItemIds[slotIndex] ?? null;
+  }
+
+  isItemEquipped(itemId) {
+    return this.equippedItemIds.includes(itemId);
+  }
+
+  // 装入第一个空槽；槽位满时返回 false，由调用方提示玩家先卸下。
+  equipItem(itemId) {
+    if (this.isItemEquipped(itemId)) return true;
+    const index = this.equippedItemIds.findIndex((entry) => !entry);
+    if (index < 0) return false;
+    this.equippedItemIds[index] = itemId;
+    return true;
+  }
+
+  unequipItem(itemId) {
+    const index = this.equippedItemIds.indexOf(itemId);
+    if (index < 0) return false;
+    this.equippedItemIds[index] = null;
+    return true;
+  }
+
+  // ---- 顶部道具栏 -----------------------------------------------------
+  // 每个槽位放一个道具实例，同名道具可占多格；没有次数概念。
+
+  addToItemBar(itemId) {
+    const index = this.itemBar.findIndex((entry) => !entry);
+    if (index < 0) return false;
+    this.itemBar[index] = itemId;
+    return true;
+  }
+
+  getItemBarSlot(index) {
+    return this.itemBar[index] ?? null;
+  }
+
+  removeItemBarSlot(index) {
+    const itemId = this.itemBar[index] ?? null;
+    if (!itemId) return null;
+    this.itemBar[index] = null;
+    return itemId;
+  }
+
+  hasItemBarSpace() {
+    return this.itemBar.some((entry) => !entry);
   }
 
   // 商店即时类药品：购买后立刻回复，不进入背包。
@@ -165,9 +246,12 @@ export class RunState {
       normalWeapons: this.normalWeapons,
       specialWeapons: this.specialWeapons,
       items: this.items,
+      equippedItemIds: this.equippedItemIds,
+      itemBar: this.itemBar,
       gold: this.gold,
       skillPoints: this.skillPoints,
       skillLevels: this.skillLevels,
+      skillTomes: this.skillTomes,
       ownedWeaponIds: this.ownedWeaponIds,
       enhanceCounts: this.enhanceCounts,
       enhanceLevels: this.enhanceLevels,
@@ -179,4 +263,46 @@ export class RunState {
 function defaultEnhanceCounts(config) {
   const categories = config.upgrades?.enhancement?.categories ?? [];
   return Object.fromEntries(categories.map((category) => [category.id, category.initialCount ?? 0]));
+}
+
+// 新开局默认装上仓库里有存量的前几种药品，避免进战斗后 4.x 全空。
+function defaultEquippedItems(config, items, slotCount) {
+  const equipped = [];
+  for (const item of config.items.items) {
+    if (equipped.length >= slotCount) break;
+    if ((items[item.id] ?? 0) > 0) equipped.push(item.id);
+  }
+  while (equipped.length < slotCount) equipped.push(null);
+  return equipped;
+}
+
+// 旧存档没有 equippedItemIds 时按剩余存量补默认装备；未知或重复 id 直接丢弃。
+function normalizeEquippedItems(saved, config, items, slotCount) {
+  const validIds = new Set(config.items.items.map((item) => item.id));
+  const equipped = [];
+  if (Array.isArray(saved)) {
+    for (const entry of saved) {
+      if (equipped.length >= slotCount) break;
+      if (typeof entry !== 'string' || !validIds.has(entry)) continue;
+      // 同一药品只允许占用一个槽位。
+      equipped.push(equipped.includes(entry) ? null : entry);
+    }
+  }
+  if (equipped.length === 0) return defaultEquippedItems(config, items, slotCount);
+  while (equipped.length < slotCount) equipped.push(null);
+  return equipped;
+}
+
+// 道具栏补空槽；未知 id 直接丢弃，同名道具允许各占一格。
+function normalizeItemBar(saved, config, slotCount) {
+  const validIds = new Set(config.items.items.map((item) => item.id));
+  const bar = [];
+  if (Array.isArray(saved)) {
+    for (const entry of saved) {
+      if (bar.length >= slotCount) break;
+      bar.push(typeof entry === 'string' && validIds.has(entry) ? entry : null);
+    }
+  }
+  while (bar.length < slotCount) bar.push(null);
+  return bar;
 }

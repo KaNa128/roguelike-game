@@ -1,6 +1,7 @@
 // 商店浮层视觉：三栏商品，每件限购 1 次，每栏底部独立刷新。
 
 import { formatText } from './text.js';
+import { SkillTreeModal } from './SkillTreeModal.js';
 
 export class ShopModal {
   constructor({ config, texts }) {
@@ -129,14 +130,28 @@ export class ShopModal {
   }
 
   buy(columnId, offerId) {
+    const offer = this.snapshot.columns
+      .find((column) => column.id === columnId)
+      ?.offers.find((entry) => entry.id === offerId);
     const result = this.api.ctx.buyShopOffer(columnId, offerId);
     if (result.ok) {
+      // 秘传书：不关闭商店，把当前面板切换成技能树，返回时回到商店。
+      if (offer?.kind === 'upgradeSkill') {
+        this.snapshot = result.snapshot;
+        this.message = null;
+        this.openTomeTree();
+        return;
+      }
       this.snapshot = result.snapshot;
       this.message = null;
     } else if (result.reason === 'gold') {
       this.message = this.texts['overlay.shop.noGold'];
     } else if (result.reason === 'soldOut') {
       this.message = this.texts['overlay.shop.soldOut'];
+    } else if (result.reason === 'barFull') {
+      this.message = this.texts['overlay.shop.barFull'];
+    } else if (result.reason === 'noTarget') {
+      this.message = this.texts['overlay.shop.tomeNoTarget'];
     } else {
       this.message = this.texts['overlay.shop.bought'];
     }
@@ -152,5 +167,28 @@ export class ShopModal {
       this.message = this.texts['overlay.shop.noGold'];
     }
     this.render();
+  }
+
+  // 秘传书模式：复用技能树组件，返回键切回商店面板。
+  openTomeTree() {
+    this.container.classList.remove('shop-modal');
+    this.container.innerHTML = '';
+    this.tomeModal = new SkillTreeModal({
+      texts: this.texts,
+      onBack: () => this.closeTomeTree(),
+    });
+    this.tomeModal.mount(this.container, this.api.ctx.getSkillTreeSnapshot(), this.api);
+  }
+
+  closeTomeTree() {
+    this.tomeModal?.destroy();
+    this.tomeModal = null;
+    this.container.classList.remove('skills-modal');
+    this.render();
+  }
+
+  destroy() {
+    this.tomeModal?.destroy();
+    this.tomeModal = null;
   }
 }

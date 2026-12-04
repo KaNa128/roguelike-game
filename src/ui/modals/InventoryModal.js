@@ -43,6 +43,7 @@ export class InventoryModal {
 
   entries() {
     const equipped = this.equippedMap();
+    const equippedItems = new Set(this.snapshot.equippedItemIds ?? []);
     return [
       ...this.snapshot.weapons.map((weapon) => ({
         key: weapon.id,
@@ -55,7 +56,7 @@ export class InventoryModal {
         key: item.id,
         type: 'item',
         name: item.name,
-        slot: null,
+        slot: equippedItems.has(item.id) ? { key: 'item', group: 'item' } : null,
         item,
       })),
     ];
@@ -137,6 +138,7 @@ export class InventoryModal {
       meta.className = 'overlay-muted';
       meta.textContent = entry.type === 'item'
         ? this.t('inventory.uses', { n: entry.item.remaining })
+          + (entry.item.equipped ? ` · ${this.texts['inventory.equipped']}` : '')
         : entry.slot
           ? this.texts['inventory.equipped']
           : this.texts['inventory.notEquipped'];
@@ -182,6 +184,20 @@ export class InventoryModal {
       card.append(label, value);
       slots.appendChild(card);
     }
+
+    // 药品装备槽：战斗中只读，与武器槽同样展示名称。
+    const itemById = new Map(this.snapshot.items.map((item) => [item.id, item]));
+    (this.snapshot.equippedItemIds ?? []).forEach((itemId, index) => {
+      const card = document.createElement('div');
+      card.className = 'inventory-modal__slot';
+      const label = document.createElement('span');
+      label.className = 'overlay-muted';
+      label.textContent = this.texts[`inventory.slot.item${index + 1}`] ?? `药品 ${index + 1}`;
+      const value = document.createElement('strong');
+      value.textContent = itemById.get(itemId)?.name ?? this.texts['panel.itemEmpty'];
+      card.append(label, value);
+      slots.appendChild(card);
+    });
     column.appendChild(slots);
 
     column.appendChild(this.buildDetail());
@@ -238,7 +254,43 @@ export class InventoryModal {
     uses.className = 'inventory-modal__line';
     uses.textContent = this.t('inventory.uses', { n: entry.item.remaining });
     detail.append(heal, uses);
+    detail.appendChild(this.buildItemEquip(entry.item));
     return detail;
+  }
+
+  // 药品装备：非「立即」药品需装备后才会出现在战斗 4.x 键位。
+  buildItemEquip(item) {
+    const wrap = document.createElement('div');
+    wrap.className = 'inventory-modal__enhance';
+
+    const slots = this.snapshot.equippedItemIds ?? [];
+    const hasEmptySlot = slots.some((itemId) => !itemId);
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'overlay-button';
+    button.textContent = item.equipped
+      ? this.texts['inventory.unequip']
+      : this.texts['inventory.equip'];
+
+    const noCount = !item.equipped && item.remaining <= 0;
+    button.disabled = this.snapshot.inBattle
+      || noCount
+      || (!item.equipped && !hasEmptySlot);
+    if (this.snapshot.inBattle) button.title = this.texts['inventory.reason.battle'];
+    else if (noCount) button.title = this.texts['inventory.noItemCount'];
+    else if (!item.equipped && !hasEmptySlot) button.title = this.texts['inventory.slotFull'];
+
+    button.addEventListener('click', () => this.toggleEquip(item.id));
+    wrap.appendChild(button);
+    return wrap;
+  }
+
+  toggleEquip(itemId) {
+    this.api.ctx.toggleEquipItem(itemId);
+    this.snapshot = this.api.ctx.getInventorySnapshot();
+    this.selectedKey = itemId;
+    this.render();
   }
 
   buildEnhance(weapon) {

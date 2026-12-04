@@ -54,6 +54,7 @@ export class BattleState {
       rageLocked: false,
     };
 
+    // 特殊武器（巨斧 / 弓箭）共享次数池，每场初始 5 次且不恢复。
     this.specialUses = {
       remaining: config.battleConfig.specialUses.initial,
       initial: config.battleConfig.specialUses.initial,
@@ -65,7 +66,8 @@ export class BattleState {
     this.switchCooldownRemaining = 0;
     // 每回合只允许切换一次；撤回只影响预演，不影响已执行记录。
     this.switchUsedThisTurn = false;
-    this.buffs = { player: [], boss: [] }; // 预留: Buff / Debuff 在后续批次接入 EffectSystem
+    // 道具 Buff / Debuff：boss 列表对全体敌人生效，由 BuffSystem 维护。
+    this.buffs = { player: [], boss: [] };
     this.result = null;
   }
 }

@@ -37,8 +37,11 @@
   },
   "specialUses": {
     "shared": true,
-    "initial": 3,
+    "initial": 5,
     "refill": "none"
+  },
+  "itemBar": {
+    "slotCount": 3
   },
   "combo": {
     "checkAt": "preSettlement"
@@ -53,9 +56,8 @@
       { "key": "3.2", "weaponId": "bow" }
     ],
     "itemGroup": [
-      { "key": "4.1", "itemId": "potion_heal" },
-      { "key": "4.2", "itemId": "item_ration" },
-      { "key": "4.3", "itemId": "item_huichun_san" }
+      { "key": "4.1", "itemId": null },
+      { "key": "4.2", "itemId": null }
     ],
     "defendKey": "defend",
     "switchKey": "switch",

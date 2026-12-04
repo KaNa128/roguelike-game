@@ -8,6 +8,7 @@ Thumbs.db
 .screenshots/
 .trae-html-share-packages/
 *.zip
+~$*
 
 # 依赖与日志
 node_modules/

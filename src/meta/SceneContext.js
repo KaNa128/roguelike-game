@@ -1,7 +1,7 @@
 // 场景能力集合：场景只能通过这里读快照、发跳转、开关浮层。
 // 不持有 DOM；所有 DOM 行为由 main.js 注入的渲染宿主实现。
 
-export function createSceneContext({ manager, runController, config, createBattle, overlayManager }) {
+export function createSceneContext({ manager, runController, config, createBattle, overlayManager, refreshHud }) {
   const openOverlay = (id, params) => overlayManager.open(id, params);
 
   return Object.freeze({
@@ -15,7 +15,15 @@ export function createSceneContext({ manager, runController, config, createBattl
 
     hasRun: () => runController.hasRun(),
     getRunSnapshot: () => runController.getSnapshot(),
-    getHudSnapshot: () => runController.getHudSnapshot(),
+    getHudSnapshot: () => {
+      const snapshot = runController.getHudSnapshot();
+      const scene = manager.currentScene?.();
+      // 战斗中道具栏以战斗内快照为准，使用后立刻反映到 HUD。
+      const battleBar = scene?.getItemBarSnapshot?.();
+      if (battleBar) snapshot.itemBar = battleBar;
+      snapshot.itemBarUsable = Boolean(scene?.canUseItemBar?.());
+      return snapshot;
+    },
     getStatsSnapshot: () => runController.getStatsSnapshot(),
     getInventorySnapshot: () => ({
       ...runController.getInventorySnapshot(),
@@ -29,13 +37,24 @@ export function createSceneContext({ manager, runController, config, createBattl
     getChestSnapshot: (nodeId) => runController.getChestSnapshot(nodeId),
     openChest: (nodeId) => runController.openChest(nodeId),
     getShopSnapshot: () => runController.getShopSnapshot(),
+    resetShopSession: () => runController.resetShopSession(),
     buyShopOffer: (columnId, offerId) => runController.buyShopOffer(columnId, offerId),
     refreshShopColumn: (columnId) => runController.refreshShopColumn(columnId),
     getSkillTreeSnapshot: () => runController.getSkillTreeSnapshot(),
     upgradeSkill: (skillId) => runController.upgradeSkill(skillId),
+    useSkillTome: (skillId) => runController.useSkillTome(skillId),
     enhanceWeapon: (weaponId) => runController.enhanceWeapon(weaponId),
+    toggleEquipItem: (itemId) => runController.toggleEquipItem(itemId),
 
     getBattleInput: (params) => runController.getBattleInput(params),
+    useItemBarSlot: (index) => manager.currentScene?.()?.useItemBarSlot?.(index) ?? null,
+    discardItemBarSlot: (index) => {
+      const outcome = runController.discardItemBarSlot(index);
+      // 战斗中道具栏在战斗内另有一份快照，需同步丢弃，否则战斗结束会回写复活。
+      if (outcome.ok) manager.currentScene?.()?.discardItemBarSlot?.(index);
+      return outcome;
+    },
+    refreshHud: () => refreshHud?.(),
     applyBattleResult: (payload, meta) => runController.applyBattleResult(payload, meta),
     startRun: (options) => runController.startRun(options),
     abandonRun: () => runController.resetRun(),

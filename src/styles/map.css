@@ -165,6 +165,19 @@
   opacity: 0.38;
 }
 
+/* 已完成但可重新进入的商店：保持醒目并允许点击。 */
+.map-node.is-reenterable {
+  opacity: 0.9;
+  border-color: var(--jade);
+  cursor: pointer;
+}
+
+.map-node.is-reenterable:hover,
+.map-node.is-reenterable:focus-visible {
+  transform: translate(-50%, calc(-50% - 2px));
+  outline: none;
+}
+
 .map-node.is-current {
   box-shadow: 0 0 0 3px rgba(99, 194, 178, 0.32);
 }

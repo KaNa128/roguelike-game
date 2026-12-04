@@ -24,7 +24,7 @@ d:\AICode\
 │  ├─ combos.json                    # 连招 pattern 与加成
 │  ├─ bosses.json                    # Boss 数值 / 阶段权重 / 行为 / 缩放
 │  ├─ effects.json                   # 治疗 / Buff / Debuff 原子效果
-│  ├─ items.json                     # 药品与每场次数
+│  ├─ items.json                     # 药品 / 战斗道具与战斗效果
 │  ├─ upgrades.json                  # 装备强化规则 enhancement（升级树本期不做）
 │  ├─ scenes.json                    # 仅 home / map / battle 的背景与转场
 │  ├─ map.json                       # 路线图生成：行数 / 分叉 / 节点权重
@@ -83,7 +83,7 @@ d:\AICode\
 │  │  ├─ BossAI.js                   # 阶段权重 + 随机序列
 │  │  ├─ CommandQueue.js             # LIFO 队列与快照
 │  │  ├─ PanelState.js               # 面板派生：baseOrder + 队列 switch 推导
-│  │  │                              # 预留：EffectSystem（Buff / Debuff）尚未落地
+│  │  ├─ BuffSystem.js               # 道具 Buff / Debuff：修正值、回合开始与到期清理
 │  │  └─ Rng.js                      # 可注入随机源
 │  │
 │  ├─ state/
@@ -384,7 +384,7 @@ BattleScene
 
 ```text
 RunController（唯一计算方）
-  ├ getHudSnapshot()    → SceneShell / HudView：血量、杀气、金币、三类强化次数
+  ├ getHudSnapshot()    → SceneShell / HudView：血量、杀气、金币、两类武器强化次数
   ├ getStatsSnapshot()  → InventoryModal：maxHp / maxRage / attackPower
   └ getInventorySnapshot() → InventoryModal：装备、强化等级；SceneContext 注入 inBattle
 
@@ -417,7 +417,7 @@ InventoryModal 强化按钮
 
 SkillTreeModal 节点点击
   → ctx.unlockSkill(skillId)
-  → RunController 校验：前置全亮、skillPoints ≥ cost
+  → RunController 校验：前置已点亮（≥ 1 级）、skillPoints ≥ cost
   → skillPoints -= cost → unlockedSkillIds 增加 → 快照重算 → 写档
 ```
 

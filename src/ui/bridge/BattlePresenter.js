@@ -20,14 +20,17 @@ const EVENT_DURATION = {
   battleEnd: 700,
   enemyDefeated: 600,
   targetChanged: 120,
+  itemUsed: 260,
 };
 
 export class BattlePresenter {
-  constructor({ module, view, config, scheduler = new Scheduler() }) {
+  constructor({ module, view, config, scheduler = new Scheduler(), onSettled = null }) {
     this.module = module;
     this.view = view;
     this.config = config;
     this.scheduler = scheduler;
+    // 回放结束回调：外层用它同步 HUD（道具栏可用性依赖当前阶段）。
+    this.onSettled = onSettled;
     this.pending = [];
     this.playing = false;
     this.unsubscribe = null;
@@ -83,6 +86,7 @@ export class BattlePresenter {
     } else {
       this.view.setInteractive(false);
     }
+    this.onSettled?.(snapshot);
   }
 
   durationFor(event) {
@@ -106,6 +110,14 @@ export class BattlePresenter {
     if (key === panel.undoKey) {
       this.module.undo();
       this.view.render(this.module.getSnapshot());
+      return;
+    }
+
+    // 药品（4.x）即时使用，不进入操作队列。
+    const itemIndex = panel.itemGroup.findIndex((group) => group.key === key);
+    if (itemIndex >= 0) {
+      const used = this.module.usePotionSlot(itemIndex);
+      if (used?.ok) this.view.render(this.module.getSnapshot());
       return;
     }
 

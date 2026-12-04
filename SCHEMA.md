@@ -63,7 +63,7 @@
 | `id` | string | 是 | 全局唯一，如 `sword_single_normal` |
 | `name` | string | 是 | 显示名 |
 | `opType` | `"normal"` \| `"special"` | 是 | 与所在键一致，用于连招匹配 |
-| `rageCost` | number | 是 | 杀气消耗，≥ 0，1 位小数 |
+| `rageCost` | number | 是 | 杀气消耗，≥ 0，1 位小数；特殊武器（巨斧 / 弓箭）固定为 0，改由 `specialUses` 次数池限制 |
 | `damage` | number | 是 | 基础伤害（未含任何加成） |
 | `bossRageCut` | number | 是 | 削减 Boss 杀气的基础值 |
 | `effects` | string[] | 否 | `effects.json` 中 effect id，默认 `[]` |
@@ -71,7 +71,7 @@
 | `animDurationMs` | integer | 是 | 动画时长 |
 | `hitAtMs` | integer | 否 | 命中判定时点，默认 `animDurationMs / 2` |
 
-> 特殊攻击的**次数不属于武器**，由 `battle.config.json.specialUses` 全局池管理。
+> 普通武器的特殊攻击**只消耗杀气、不占次数**；特殊武器（巨斧 / 弓箭）不消耗杀气，攻击次数由 `battle.config.json.specialUses` 的共享次数池管理。
 
 ### 2.5 示例（四把武器）
 
@@ -174,7 +174,7 @@
           "id": "axe_normal",
           "name": "劈砍",
           "opType": "normal",
-          "rageCost": 3,
+          "rageCost": 0,
           "damage": 9,
           "bossRageCut": 2,
           "effects": [],
@@ -202,7 +202,7 @@
           "id": "bow_normal",
           "name": "射击",
           "opType": "normal",
-          "rageCost": 1,
+          "rageCost": 0,
           "damage": 3,
           "bossRageCut": 2,
           "effects": [],
@@ -374,10 +374,11 @@ result   = round1(effective)
 
 | `kind` | 含义 | 是否耗杀气 | 是否有次数限制 |
 |---|---|---|---|
-| `attack` | 武器攻击（`attackType` 区分 normal / special） | 是 | 特殊攻击受全局次数池限制 |
+| `attack` | 武器攻击（`attackType` 区分 normal / special） | 普通武器是；特殊武器否 | 普通武器无；特殊武器受共享次数池限制 |
 | `defend` | 格挡 | 否 | 否 |
-| `item` | 使用药品 | 否 | 受药品每场次数限制 |
 | `switch` | 切换普通武器 | 否 | 受 2 操作冷却限制 |
+
+> 药品（4.1 / 4.2）不再生成指令：排布阶段点击即时使用并生效，不进入操作队列、不可撤回、不影响连招。
 
 ### 4.2 玩家指令快照 PlayerCommand
 
@@ -388,10 +389,10 @@ result   = round1(effective)
 | `opId` | string | 运行时唯一，格式 `cmd_<8位hex>` |
 | `seq` | integer | 队列内序号，从 1 开始 |
 | `kind` | OperationKind | 见 4.1 |
-| `panelKey` | string | 触发按钮：`1.1`~`4.2` / `defend` / `switch` |
+| `panelKey` | string | 触发按钮：`1.1`~`3.2` / `defend` / `switch`（药品 `4.x` 不入队） |
 | `weaponId` | string \| null | `attack` 与 `switch` 必填（switch 为切换前的当前武器） |
 | `attackType` | `"normal"` \| `"special"` \| null | 仅 `attack` 有效 |
-| `sourceId` | string \| null | 攻击为 attack id；药品为 item id；防御 / 切换为 `null` |
+| `sourceId` | string \| null | 攻击为 attack id；防御 / 切换为 `null` |
 | `resolved` | ResolvedStats | 入队时已结算的固定值 |
 | `effects` | string[] | 攻击附带 effect id 的副本 |
 
@@ -402,8 +403,9 @@ result   = round1(effective)
 | `damage` | number | 已含升级 / 铸魂 / 饰品 / 常驻 Buff，未含连招与预判期 Buff |
 | `rageCost` | number | 实际扣减的杀气 |
 | `bossRageCut` | number | 实际削减的 Boss 杀气 |
-| `consumesSpecialUse` | boolean | 是否消耗全局特殊攻击次数 |
-| `heal` | number \| null | 仅 `item` |
+| `consumesSpecialUse` | boolean | 是否消耗特殊武器共享次数（仅巨斧 / 弓箭为 `true`） |
+| `rageFree` | boolean | 是否免杀气执行（仅特殊武器为 `true`） |
+| `heal` | number \| null | 预留；药品已改为即时使用 |
 
 示例：
 
@@ -420,7 +422,8 @@ result   = round1(effective)
     "damage": 7.7,
     "rageCost": 2,
     "bossRageCut": 2,
-    "consumesSpecialUse": true,
+    "consumesSpecialUse": false,
+    "rageFree": false,
     "heal": null
   },
   "effects": []
@@ -440,7 +443,8 @@ result   = round1(effective)
 - `undo` 移除 `items` 最后一项，其余 `seq` 不重排。
 - 新入队项的 `seq = nextSeq`，随后 `nextSeq += 1`。
 - 排布期用当前队列与已公开意图在后台按真实结算顺序推演杀气：候选操作必须在推演中真正被执行才允许入队，会被归零回满或锁定跳过的操作按钮置灰（不再使用累计预扣）。
-- 特殊攻击在推演中按实际执行次数扣减全局剩余次数，次数不足时按钮置灰。
+- 特殊武器（巨斧 / 弓箭）在推演中按实际执行次数扣减共享剩余次数，次数不足时按钮置灰；不耗杀气，因此不受杀气归零 / 锁定影响。普通武器特殊攻击只按杀气推演。
+- 药品即时使用，不参与队列推演；可用性只看排布阶段与剩余次数。
 
 ### 4.4 面板派生 PanelState
 
@@ -590,10 +594,10 @@ for each switch 指令 in queue（按 seq 升序）:
 | `switch` | 切换执行 | `fromWeaponId`, `toWeaponId` |
 | `damage` | 造成伤害 | `hpBefore`, `hpAfter`, `absorbed`（格挡值抵消量） |
 | `blockChange` | 格挡值获得或抵消伤害 | `side`, `before`, `after`, `reason`: `gain` \| `absorb`；`bossIndex` |
-| `heal` | 药品生效 | `hpBefore`, `hpAfter` |
+| `heal` | 药品 / 道具回血、持续回复、保命丹生效 | `hpBefore`, `hpAfter`, `reason` |
 | `rageChange` | 杀气变动 | `side`, `before`, `after`, `reason` |
 | `specialUsesChange` | 特殊次数变动 | `before`, `after` |
-| `skip` | 操作被跳过 | `reason`: `rageZero` \| `break` \| `defeated`；`bossIndex` |
+| `skip` | 操作被跳过 | `reason`: `rageZero` \| `specialUsesEmpty` \| `break` \| `defeated`；`bossIndex` |
 | `combo` | 连招触发 | `comboId`, `applyAtSeq` |
 | `breakStart` | Boss 进入破防 | `turn`, `bossIndex` |
 | `breakEnd` | 破防结束 | `turn`, `bossIndex` |
@@ -621,7 +625,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | 值 | 含义 |
 |---|---|
 | `BOSS_INTENT` | 生成并公开 Boss 意图 |
-| `PLAYER_PLANNING` | 玩家排布、撤回、切换 |
+| `PLAYER_PLANNING` | 玩家排布、撤回、切换，点击即时使用药品 / 道具栏 |
 | `PRE_CHECK` | 连招与 Boss 特殊效果判定，标记加成落点 |
 | `SETTLEMENT` | 交替逐条结算 |
 | `TURN_END` | 回满杀气、冷却递减、Buff 计时 |
@@ -662,7 +666,7 @@ for each switch 指令 in queue（按 seq 升序）:
       "pattern": ["normal", "special", "normal"],
       "match": {
         "consecutive": true,
-        "interruptOn": ["defend", "item", "switch"],
+        "interruptOn": ["defend", "switch"],
         "breakMode": "reset"
       },
       "bonus": { "damageMultiplier": 1.1, "extraBossRageCut": 4 },
@@ -698,8 +702,9 @@ for each switch 指令 in queue（按 seq 升序）:
 | `switch.cooldownOps` | integer | 切换后需执行的操作数 |
 | `switch.cooldownAcrossTurns` | boolean | 冷却是否跨回合 |
 | `specialUses.shared` | boolean | 固定 `true` |
-| `specialUses.initial` | integer | 全局次数池初始值 |
+| `specialUses.initial` | integer | 特殊武器共享次数池初始值（当前 5，巨斧 / 弓箭共用） |
 | `specialUses.refill` | `"none"` | 战斗内不恢复 |
+| `itemBar.slotCount` | integer | 顶部道具栏槽数，存放商店购买的战斗消耗道具，按个数占格 |
 | `player.maxHp` | number | 玩家血量上限，新开局 `RunState.maxHp` 的初值 |
 | `player.maxRage` | number | 玩家杀气上限，每回合回满 |
 | `player.defaultLoadout.normalWeapons` / `.specialWeapons` | string[2] | 新开局默认装备，必须是已存在武器且类别匹配 |
@@ -731,7 +736,7 @@ for each switch 指令 in queue（按 seq 升序）:
     { "key": "3.2", "weaponId": "bow" }
   ],
   "itemGroup": [
-    { "key": "4.1", "itemId": "potion_heal" },
+    { "key": "4.1", "itemId": null },
     { "key": "4.2", "itemId": null }
   ],
   "defendKey": "defend",
@@ -743,7 +748,7 @@ for each switch 指令 in queue（按 seq 升序）:
 
 - `normalGroup` 的 `slot` 为 1 基装备位（1 / 2），与 `PanelState.activeSlot` 对应；当前面板只渲染手持武器那一组键位，武器 id 由 `RunState` 装备决定，不写死在配置里。
 - `specialGroup` 的 `weaponId` 必须指向 `category = "special"` 的武器。
-- `itemGroup` 的 `itemId = null` 时按钮渲染为禁用占位。
+- `itemGroup` 的数组长度即药品槽数量；`itemId` 恒为 `null`，运行期按 `RunState.equippedItemIds[槽位下标]` 动态绑定，空槽渲染为禁用占位。药品点击即时使用，不进入操作队列。
 - `defendKey` / `switchKey` / `undoKey` / `submitKey` 为独立功能键，所有键位必须非空且全局唯一。
 - 按钮映射变更只改此配置，UI 不得硬编码键位。
 
@@ -765,7 +770,7 @@ for each switch 指令 in queue（按 seq 升序）:
 14. `events[].choices` 固定 3 项；`effects[].kind` 只能是 `gold / hp / skillPoint / enhanceCount / item`，`itemId` / `enhanceCategory` 引用必须存在。
 15. `chests[].gif` 位于 `assets/chests/`；`rewards` 使用与事件相同的 Effect 结构。
 16. `shop.columns[].offers` 非空；`price` / `refresh.baseCost` / `refresh.costStep` 为非负整数；商品 `kind` 必须与栏位匹配（`weapons → weapon`、`items → item`、`enhance → enhance`），`enhance.amount ≥ 1`。
-17. `skills` 有且仅有一个空前置的根节点且 `cost = 0`；`prerequisiteIds` 必须存在、无自引用且无环；`upgrades.enhancement.maxLevel ≥ 1` 且 `categories[].id` 只能是 `normalWeapon / specialWeapon / item`。
+17. `skills` 有且仅有一个空前置的根节点且 `cost = 0`；`prerequisiteIds` 必须存在、无自引用且无环；`upgrades.enhancement.maxLevel ≥ 1` 且 `categories[].id` 只能是 `normalWeapon / specialWeapon`（药品升级本期不做）。
 18. `scenes.scenes` 非空且 id 唯一、`background` 位于 `assets/backgrounds/`（不限制 id 枚举，运行时只注册 `home / map / battle`）；`ui.texts` 必须是非空对象。
 
 ## 9. 外层与全局系统契约
@@ -924,23 +929,55 @@ for each switch 指令 in queue（按 seq 升序）:
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `columns[].id` | string | 是 | `weapons` / `items` / `enhance`，唯一 |
+| `columns[].id` | string | 是 | `weapons` / `items`，唯一 |
 | `columns[].titleKey` | string | 是 | `ui.json` 文案键 |
 | `columns[].refresh.baseCost` | integer | 是 | 首次刷新价格，≥ 0 |
 | `columns[].refresh.costStep` | integer | 是 | 每次刷新的涨价幅度，≥ 0 |
-| `columns[].offers` | ShopOffer[] | 是 | 非空 |
+| `columns[].slotCount` | integer | 池模式必填 | 货架格数，≥ 1 |
+| `columns[].pool` | ShopOffer[] | 条件 | 动态道具池，与 `offers` 二选一 |
+| `columns[].offers` | ShopOffer[] | 条件 | 固定货架，与 `pool` 二选一 |
 | `offers[].id` | string | 是 | 全局唯一商品 id |
-| `offers[].kind` | string | 是 | `weapon` / `item` / `enhance`，必须与栏位匹配 |
+| `offers[].kind` | string | 是 | `weapon` / `item` / `enhance` / `skillPoint` / `upgradeSkill` / `respec` / `maxRage` / `refreshVoucher`；`upgradeSkill` 购买后获得 1 本秘传书并打开技能树，指定已解锁且未满级的技能升至满级 |
 | `offers[].price` | integer | 是 | 金币价格，≥ 0 |
+| `offers[].limit` | integer | 池模式必填 | 单次商店会话内的限购次数，≥ 1 |
+| `offers[].name` / `.category` / `.effect` | string | 池模式必填 | 展示名、类别与效果文案 |
 | `offers[].weaponId` / `.itemId` | string | 条件 | 分别对应 `weapon` / `item` |
+| `offers[].mode` | string | 条件 | 仅 `item`：`inventory` 入背包 / `immediate` 购买即生效 / `bar` 进入顶部道具栏 |
 | `offers[].enhanceCategory` / `.amount` | string / integer | 条件 | 仅 `enhance`，`amount ≥ 1` |
 
-**ShopSession**（运行时，关闭浮层即丢弃）
+**`items.json` 条目（药品 / 战斗消耗道具）**
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `id` / `name` | string | 是 | 唯一 id 与显示名 |
+| `heal` | number | 是 | 使用时回复气血，0 表示不回血 |
+| `enemyRageCut` | number | 否 | 顶部道具栏使用时立刻削减当前目标敌人杀气，默认 0 |
+| `desc` | string | 否 | 道具效果说明；无 `heal` / `enemyRageCut` 等结构化数值时由 HUD 悬停与菜单展示 |
+| `battleEffects` | ItemBattleEffect[] | 否 | 使用后施加的战斗 Buff / Debuff，默认 `[]` |
+| `usesPerBattle` / `initialCount` | integer | 是 | 每场使用次数与初始存量 |
+| `animDurationMs` | integer | 否 | 使用表现时长 |
+
+**ItemBattleEffect**（`items.json` 道具战斗效果）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `kind` | string | 是 | `comboDamage` / `damageTaken` / `bossRageCut` / `enemyDamageTaken` / `rageCostReduction` / `turnStartHeal` / `turnStartBlock` / `deathSave` |
+| `value` | number | 是 | 修正值；`damageTaken` 为负表示减伤、为正表示增伤；最低 0 的修正由结算层保证 |
+| `duration` | `"turn"` \| `"battle"` | 否 | 默认 `turn`；`battle` 表示整场战斗持续，`turn` 在本回合结算后移除 |
+| `durationTurns` | integer | 否 | 有限回合数，如 `enemyDamageTaken` 的 3 回合；缺省按 1 回合处理 |
+
+- `comboDamage` 只加成触发连招的那一段攻击；`bossRageCut` 加成玩家每次攻击的削杀气；`enemyDamageTaken` 作用于全体存活敌人。
+- `turnStartHeal` / `turnStartBlock` 在每个回合开始时结算；`deathSave` 每场战斗首次致死时保留 1 点生命并消耗自身。
+- 运行时落在 `battleState.buffs.player[]` / `battleState.buffs.boss[]`，元素为 `{ itemId, name, description, kind, value, remainingTurns }`；`remainingTurns = null` 表示整场持续。
+
+**ShopSession**（运行时，离开商店后保留，选择下一个节点时丢弃）
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `refreshCounts` | object | `columnId → 已刷新次数` |
-| `purchased` | object | `"columnId::offerId" → true` |
+| `purchaseCounts` | object | `"columnId::offerId" → 已购次数` |
+| `slots` | object | `columnId → 当前货架 offerId 列表` |
+| `freeRefresh` | object | `columnId → 剩余免费刷新次数` |
 
 `getShopSnapshot()` 输出：
 
@@ -994,7 +1031,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | `skills[].maxLevel` | integer | 是 | 1 ~ 3；根节点为 1，其余为 3 |
 | `skills[].costPerLevel` | integer | 是 | 每升 1 级的技能点消耗；根节点为 0，其余 ≥ 1 |
 | `skills[].row` / `.col` | integer | 是 | 树形布局坐标，≥ 0 |
-| `skills[].prerequisiteIds` | string[] | 是 | 前置技能 id；需前置达到 maxLevel 才可升级 |
+| `skills[].prerequisiteIds` | string[] | 是 | 前置技能 id；前置达到 1 级（已点亮）即可升级，不要求前置满级 |
 | `skills[].levels` | string[] | 是 | 每级一条效果文案，长度等于 `maxLevel` |
 
 约束：
@@ -1007,8 +1044,9 @@ for each switch 指令 in queue（按 seq 升序）:
 
 运行时接口：
 
-- `getSkillTreeSnapshot()` → `{ points, skillLevels, skills }`。
+- `getSkillTreeSnapshot()` → `{ points, skillLevels, tomes, skills }`。
 - `upgradeSkill(skillId)` → `{ ok, reason?, missing?, snapshot? }`，成功时扣 1 级消耗并存档；`reason` 为 `max / locked / points`，未知 id 直接抛错。
+- `useSkillTome(skillId)` → `{ ok, reason?, snapshot? }`，消耗 1 本秘传书把已解锁（等级 > 0）且未满级的技能直接升到满级；`reason` 为 `none / unknown / locked / max`。
 
 ### 9.6 `upgrades.json.enhancement`
 
@@ -1019,8 +1057,7 @@ for each switch 指令 in queue（按 seq 升序）:
     "maxLevel": 30,
     "categories": [
       { "id": "normalWeapon", "labelKey": "hud.enhance.normal", "initialCount": 3 },
-      { "id": "specialWeapon", "labelKey": "hud.enhance.special", "initialCount": 2 },
-      { "id": "item", "labelKey": "hud.enhance.item", "initialCount": 2 }
+      { "id": "specialWeapon", "labelKey": "hud.enhance.special", "initialCount": 2 }
     ]
   }
 }
@@ -1029,7 +1066,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `enhancement.maxLevel` | integer | 单件装备强化上限 |
-| `categories[].id` | string | `normalWeapon` / `specialWeapon` / `item`，唯一 |
+| `categories[].id` | string | `normalWeapon` / `specialWeapon`，唯一；药品升级本期不做 |
 | `categories[].labelKey` | string | `ui.json` 文案键 |
 | `categories[].initialCount` | integer | 新开局每类强化次数 |
 
@@ -1050,7 +1087,9 @@ for each switch 指令 in queue（按 seq 升序）:
 | `maxRage` | number | 杀气上限，战斗外按满条渲染 |
 | `gold` | integer | 金币 |
 | `skillPoints` | integer | 可用技能点 |
-| `enhanceCounts` | object | 三类剩余强化次数 |
+| `enhanceCounts` | object | 两类（普通武器 / 特殊武器）剩余强化次数 |
+| `itemBar` | (string \| null)[] | 顶部道具栏，长度等于 `battle.config.json.itemBar.slotCount` |
+| `itemBarUsable` | boolean | 由 `SceneContext` 注入：当前是否可点用道具栏（战斗中仅排布阶段） |
 
 **StatsSnapshot**（`RunController.getStatsSnapshot()`）
 
@@ -1066,8 +1105,9 @@ for each switch 指令 in queue（按 seq 升序）:
 |---|---|---|
 | `equipment.normalWeapons` / `.specialWeapons` | string[] | 两把普通 / 两把特殊武器 |
 | `weapons[]` | object | `id / name / category / attacks / enhanceLevel` |
-| `items[]` | object | `id / name / heal / usesPerBattle / remaining / enhanceLevel` |
-| `enhanceCounts` | object | 三类剩余次数 |
+| `items[]` | object | `id / name / heal / usesPerBattle / remaining / equipped` |
+| `equippedItemIds` | (string \| null)[] | 药品槽装备表，长度等于 `panel.itemGroup` 槽数 |
+| `enhanceCounts` | object | 两类（普通武器 / 特殊武器）剩余次数 |
 | `enhanceMax` | integer | 强化等级上限 |
 | `gold` | integer | 金币 |
 | `stats` | StatsSnapshot | 综合属性 |

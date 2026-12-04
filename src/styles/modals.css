@@ -17,6 +17,15 @@
   backdrop-filter: blur(3px);
 }
 
+/* 保留顶部 HUD 的浮层：遮罩从 HUD 下方开始，HUD 保持可见可点。 */
+.overlay-mask--hud-shared {
+  top: var(--hud-height, 64px);
+}
+
+.overlay-mask--hud-shared .overlay-panel {
+  max-height: calc(100vh - var(--hud-height, 64px) - 32px);
+}
+
 .overlay-panel {
   display: flex;
   flex-direction: column;
@@ -349,6 +358,18 @@
   font-size: 13px;
   letter-spacing: 0.12em;
   color: var(--gold-soft);
+}
+
+/* 秘传书模式提示：说明当前点击节点会直接升满。 */
+.skills-modal__tome {
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(214, 178, 94, 0.45);
+  border-radius: 8px;
+  background: rgba(60, 44, 24, 0.55);
+  color: var(--gold-soft);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 /* 技能树左侧放树，右侧留空白常年显示详情，避免悬停时遮挡节点。 */
