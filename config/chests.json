@@ -4,13 +4,19 @@
     {
       "id": "chest_old",
       "name": "旧木箱",
-      "gif": "assets/chests/old_chest.gif",
+      "closedImage": "assets/chests/chest_closed.png",
+      "gif": "assets/chests/chest_open.gif",
+      "openDurationMs": 960,
+      "openedImage": "assets/chests/chest_opened.png",
       "rewards": [{ "kind": "gold", "value": 25 }]
     },
     {
       "id": "chest_lacquer",
       "name": "描金漆箱",
-      "gif": "assets/chests/lacquer_chest.gif",
+      "closedImage": "assets/chests/chest_closed.png",
+      "gif": "assets/chests/chest_open.gif",
+      "openDurationMs": 960,
+      "openedImage": "assets/chests/chest_opened.png",
       "rewards": [{ "kind": "gold", "value": 40 }]
     }
   ]

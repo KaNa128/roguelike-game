@@ -67,7 +67,7 @@ meta           ✗→ ui / scenes（场景工厂与渲染宿主由 main.js 注�
 ### 4.3 全局弹窗（Overlay）
 
 - `OverlayManager` 位于 `src/scenes/overlays/OverlayManager.js`，由 `main.js` 创建并注入 `SceneContext`。
-- 接口固定为：`open(id, params) → Promise<result>`、`close(result?)`、`current()`。
+- 接口固定为：`open(id, params) → Promise<result>`、`close(result?)`、`current()`、`refreshCurrent()`（当前浮层实现 `refreshSnapshot()` 时按最新状态重绘，用于 HUD 改动道具栏后实时刷新商店）。
 - 同一时刻只允许一个弹窗；打开新弹窗先关闭旧弹窗（旧弹窗 `resolve(null)`）。
 - 弹窗不触发 `SceneManager` 的转场，不叠加 `Loading...` 遮罩；底层场景不卸载、不重置。
 - 商店浮层保留顶部 HUD：遮罩从 HUD 下方开始，顶部栏在商店打开时仍可见可点；从 HUD 打开其他浮层会结束商店（不结算节点完成），商店会话保留，可回到商店节点继续。
@@ -93,7 +93,7 @@ meta           ✗→ ui / scenes（场景工厂与渲染宿主由 main.js 注�
 - 道具栏：槽位数来自 `battle.config.json.itemBar.slotCount`（当前 3 格），存放商店购买的战斗消耗道具；每格放 1 个道具实例（按个数占格，不叠次数），栏满时购买失败；战斗中仅在玩家排布阶段点击立即使用，用后空出该格，后续可再存入。
 - 药品槽 4.1 / 4.2：装备背包内非「立即生效」的药品；排布阶段点击立即使用并消耗 1 次，与道具栏一样不进入操作队列。
 - 数据全部来自 `ctx.getHudSnapshot()`；HUD 不自行计算任何数值。
-- 杀气条固定显示杀气**上限**（战斗外按满条渲染），血量条显示**当前剩余值**。
+- 战斗中血量条与杀气条展示实时当前值 / 上限，与战斗界面同步；战斗外杀气按满条渲染，配色与战斗界面一致。
 - HUD 由 `ui/hud/HudView.js` 渲染，`SceneShell` 提供挂载点；点击只发意图。
 - 战斗中删除独立背包按钮，统一由 HUD 背包打开同一个浮层。
 
@@ -108,12 +108,16 @@ meta           ✗→ ui / scenes（场景工厂与渲染宿主由 main.js 注�
 
 ### 4.6 路线图
 
-- `MapGenerator` 是确定性函数，输入 `{ floor, seed, config }`，输出 `MapGraph`；内部用 `seed` 构造 `Rng`，不访问 `Math.random()`。
-- 每层从底部固定的初始特殊事件出发向上分叉；战斗、事件、宝箱、商店按权重随机安插；顶部为该层唯一 Boss。
+- `MapGenerator` 是确定性函数，输入 `{ floor, seed, config, bossId }`，输出 `MapGraph`；内部用 `seed` 构造 `Rng`，不访问 `Math.random()`。
+- 整局层数固定为 `map.floors`（当前 3 层）。
+- 每层从底部固定的初始特殊事件出发向上分叉；战斗、事件、宝箱、商店按权重随机安插；顶部固定为该层唯一 Boss 战节点。
+- 战斗节点的敌人从 `role: minion` 的小兵池中随机选取，人数按楼层限制：第 1 层固定 1 人，第 2 层 1~2 人，第 3 层 1~3 人（`map.battleEnemies[floor - 1]`）。
+- 每层 Boss 从 `role: boss` 的 Boss 池中随机选取 1 个，同一局三层 Boss 不重复（由本局种子洗牌取前 N 个）。
 - 每层生成后由 `RunController` 持有并随存档落盘，当层内节点固定不变；重进路线图读存档，不重新生成。
 - 玩家只能选择与当前节点连通的下一层节点。
 - 商店节点离开后、选择下一个节点前仍可重新进入；货架、刷新次数与购买记录保持离开时的状态，选择下一个节点后才重置。
 - 节点完成后记录到 `completedNodeIds`；**只有 Boss 节点完成才调用 `advanceFloor()`**。
+- 最后一层 Boss 完成后不再升层：标记 `MapGraph.completed = true`，战斗结算页显示「恭喜你，已完成全部的试炼」，点击后清档返回首页。
 
 ## 5. 数据驱动
 

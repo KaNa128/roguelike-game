@@ -300,6 +300,7 @@ class ConfigValidator {
       this.bossesById.set(boss.id, boss);
 
       this.check(isNonEmptyString(boss.name), `${path}.name`, '必填非空字符串');
+      this.check(['minion', 'boss'].includes(boss.role), `${path}.role`, '必须是 minion / boss');
       this.check(isNumber(boss.maxHp) && boss.maxHp > 0, `${path}.maxHp`, '必须是正数');
       this.check(isNumber(boss.maxRage) && boss.maxRage > 0, `${path}.maxRage`, '必须是正数');
       this.check(isNumber(boss.maxBlock) && boss.maxBlock >= 0, `${path}.maxBlock`, '必须 ≥ 0 的数字');
@@ -431,6 +432,12 @@ class ConfigValidator {
       if (item.initialCount !== undefined) {
         this.check(isInteger(item.initialCount) && item.initialCount >= 0, `${path}.initialCount`, '必须是 ≥ 0 的整数');
       }
+      if (item.passive !== undefined) {
+        this.check(typeof item.passive === 'boolean', `${path}.passive`, '必须是布尔值');
+      }
+      if (item.reviveOnDeath !== undefined) {
+        this.check(typeof item.reviveOnDeath === 'boolean', `${path}.reviveOnDeath`, '必须是布尔值');
+      }
       if (item.enemyRageCut !== undefined) {
         this.check(isNumber(item.enemyRageCut) && item.enemyRageCut >= 0, `${path}.enemyRageCut`, '必须 ≥ 0 的数字');
       }
@@ -444,7 +451,6 @@ class ConfigValidator {
             'rageCostReduction',
             'turnStartHeal',
             'turnStartBlock',
-            'deathSave',
           ]);
           item.battleEffects.forEach((effect, effectIndex) => {
             const effectPath = `${path}.battleEffects[${effectIndex}]`;
@@ -589,8 +595,49 @@ class ConfigValidator {
     if (!this.validateFile(root, 'map.json')) return;
 
     this.check(isInteger(root.rows) && root.rows >= 3, 'map.json.rows', '必须是 ≥ 3 的整数');
+    const floorsOk = this.check(isInteger(root.floors) && root.floors >= 1, 'map.json.floors', '必须是 ≥ 1 的整数');
     this.check(root.startType === 'event', 'map.json.startType', '必须是 event');
     this.check(root.bossType === 'boss', 'map.json.bossType', '必须是 boss');
+
+    const bossPool = (this.config.bosses?.bosses ?? []).filter((boss) => boss.role === 'boss');
+    const minionPool = (this.config.bosses?.bosses ?? []).filter((boss) => boss.role === 'minion');
+    if (floorsOk) {
+      this.check(bossPool.length >= root.floors, 'map.json.floors', 'Boss 数量必须不少于层数，否则无法保证每层不重复');
+      this.check(minionPool.length > 0, 'bosses.json.bosses', '至少需要 1 个 role=minion 的小兵');
+    }
+
+    // battleEnemies 按楼层分组，下标 floor-1：第 1 层固定 1 人，第 2 层最多 2 人，第 3 层最多 3 人。
+    if (this.check(
+      Array.isArray(root.battleEnemies) && root.battleEnemies.length >= (root.floors ?? 0),
+      'map.json.battleEnemies',
+      '必须按楼层提供非空权重数组',
+    )) {
+      root.battleEnemies.forEach((floorWeights, floorIndex) => {
+        const floorPath = `map.json.battleEnemies[${floorIndex}]`;
+        if (!this.check(
+          Array.isArray(floorWeights) && floorWeights.length > 0,
+          floorPath,
+          '必须是非空数组',
+        )) return;
+        let enemyWeight = 0;
+        floorWeights.forEach((entry, index) => {
+          const path = `${floorPath}[${index}]`;
+          if (!isPlainObject(entry)) {
+            this.fail(path, '必须是对象');
+            return;
+          }
+          this.check(
+            isInteger(entry.count) && entry.count >= 1 && entry.count <= 3,
+            `${path}.count`,
+            '必须是 1~3 的整数',
+          );
+          if (this.check(isInteger(entry.weight) && entry.weight >= 0, `${path}.weight`, '必须是 ≥ 0 的整数')) {
+            enemyWeight += entry.weight;
+          }
+        });
+        this.check(enemyWeight > 0, floorPath, '权重之和必须大于 0');
+      });
+    }
 
     if (this.check(isPlainObject(root.columns), 'map.json.columns', '必须是对象')) {
       const { min, max } = root.columns;
@@ -707,6 +754,29 @@ class ConfigValidator {
       this.check(isNonEmptyString(chest.name), `${path}.name`, '必填非空字符串');
       if (this.check(isNonEmptyString(chest.gif), `${path}.gif`, '必填非空字符串')) {
         this.check(chest.gif.startsWith('assets/chests/'), `${path}.gif`, '必须是 assets/chests/ 下的相对路径');
+      }
+      if (chest.closedImage !== undefined) {
+        if (this.check(isNonEmptyString(chest.closedImage), `${path}.closedImage`, '必须是字符串')) {
+          this.check(
+            chest.closedImage.startsWith('assets/chests/'),
+            `${path}.closedImage`,
+            '必须是 assets/chests/ 下的相对路径',
+          );
+        }
+      }
+      if (chest.openedImage !== undefined) {
+        if (this.check(isNonEmptyString(chest.openedImage), `${path}.openedImage`, '必须是字符串')) {
+          this.check(
+            chest.openedImage.startsWith('assets/chests/'),
+            `${path}.openedImage`,
+            '必须是 assets/chests/ 下的相对路径',
+          );
+        }
+        this.check(
+          isInteger(chest.openDurationMs) && chest.openDurationMs > 0,
+          `${path}.openDurationMs`,
+          '有 openedImage 时必须是正整数毫秒',
+        );
       }
       if (this.check(Array.isArray(chest.rewards), `${path}.rewards`, '必须是数组')) {
         chest.rewards.forEach((reward, rewardIndex) => {

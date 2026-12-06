@@ -113,6 +113,11 @@ export class RunState {
       this.items,
       this.itemSlotCount,
     );
+    // 旧存档里被动道具可能占用了快捷栏，折算回库存数量，避免迁移时丢失。
+    for (const entry of Array.isArray(savedData.itemBar) ? savedData.itemBar : []) {
+      const item = config.items.items.find((candidate) => candidate.id === entry);
+      if (item?.passive) this.items[item.id] = this.getItemRemaining(item.id) + 1;
+    }
     this.itemBar = normalizeItemBar(savedData.itemBar, config, this.itemBarSlotCount);
 
     // 装备必须真实存在且类别匹配，避免 UI 拿到未知武器。
@@ -270,6 +275,8 @@ function defaultEquippedItems(config, items, slotCount) {
   const equipped = [];
   for (const item of config.items.items) {
     if (equipped.length >= slotCount) break;
+    // 被动道具由引擎自动触发，不进入药品槽。
+    if (item.passive) continue;
     if ((items[item.id] ?? 0) > 0) equipped.push(item.id);
   }
   while (equipped.length < slotCount) equipped.push(null);
@@ -278,7 +285,9 @@ function defaultEquippedItems(config, items, slotCount) {
 
 // 旧存档没有 equippedItemIds 时按剩余存量补默认装备；未知或重复 id 直接丢弃。
 function normalizeEquippedItems(saved, config, items, slotCount) {
-  const validIds = new Set(config.items.items.map((item) => item.id));
+  const validIds = new Set(
+    config.items.items.filter((item) => !item.passive).map((item) => item.id),
+  );
   const equipped = [];
   if (Array.isArray(saved)) {
     for (const entry of saved) {
@@ -293,9 +302,11 @@ function normalizeEquippedItems(saved, config, items, slotCount) {
   return equipped;
 }
 
-// 道具栏补空槽；未知 id 直接丢弃，同名道具允许各占一格。
+// 道具栏补空槽；未知或被动道具直接丢弃，同名道具允许各占一格。
 function normalizeItemBar(saved, config, slotCount) {
-  const validIds = new Set(config.items.items.map((item) => item.id));
+  const validIds = new Set(
+    config.items.items.filter((item) => !item.passive).map((item) => item.id),
+  );
   const bar = [];
   if (Array.isArray(saved)) {
     for (const entry of saved) {

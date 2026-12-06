@@ -13,6 +13,7 @@ export function createBattleScene() {
   let params = {};
   let resultHandled = false;
   let result = null;
+  let runComplete = false;
   let returnButton = null;
 
   function setupReturnButton() {
@@ -23,7 +24,8 @@ export function createBattleScene() {
     view.resultRetry = button;
     button.classList.add('hidden');
     button.addEventListener('click', () => {
-      if (result === 'lose') {
+      // 失败或通关都回首页并清档；仅普通 / Boss 胜利回路线图。
+      if (result === 'lose' || runComplete) {
         ctx.abandonRun();
         ctx.navigate('home', {}, { replace: true });
         return;
@@ -38,17 +40,20 @@ export function createBattleScene() {
     resultHandled = true;
     result = payload.result;
     try {
-      ctx.applyBattleResult(payload, {
+      const snapshot = ctx.applyBattleResult(payload, {
         nodeId: params.nodeId,
         nodeType: params.nodeType,
       });
+      runComplete = Boolean(snapshot?.runComplete);
+      // 结果浮层在事件回放结束后才显示，先写入标记让它使用通关文案。
+      if (view) view.runComplete = runComplete;
     } catch (error) {
       console.error('战斗结果写回失败', error);
     }
 
     if (returnButton) {
       returnButton.textContent =
-        result === 'lose'
+        result === 'lose' || runComplete
           ? ctx.texts['scene.battle.returnHome']
           : ctx.texts['scene.battle.returnMap'];
       returnButton.classList.remove('hidden');
@@ -76,6 +81,8 @@ export function createBattleScene() {
       params = nextParams;
       resultHandled = false;
       result = null;
+      runComplete = false;
+      view.runComplete = false;
 
       view.overlay.classList.add('hidden');
       returnButton?.classList.add('hidden');
@@ -87,12 +94,10 @@ export function createBattleScene() {
         config: ctx.config,
         // 回放结束后刷新 HUD，保证排布阶段的道具栏「使用」及时解禁。
         onSettled: () => ctx.refreshHud?.(),
+        // 每条事件应用后刷新 HUD，让顶部血量 / 杀气与战斗画面逐帧同步。
+        onEvent: () => ctx.refreshHud?.(),
       });
       module.onResult((payload) => handleResult(payload));
-      // 阶段切换后刷新 HUD，让道具栏的可点用状态跟随排布阶段。
-      module.subscribe((event) => {
-        if (event.type === 'intentRevealed' || event.type === 'battleEnd') ctx.refreshHud?.();
-      });
 
       const enemyCount = Math.min(3, Math.max(1, Number(params.enemies) || 1));
       view.setEnemyCount(enemyCount);
@@ -100,7 +105,8 @@ export function createBattleScene() {
       const input = ctx.getBattleInput({
         nodeId: params.nodeId,
         bossId: params.bossId,
-        scaling: params.scaling,
+        enemies: params.enemies,
+        scaling: params.floor ? { floor: params.floor } : params.scaling,
       });
       // 多敌人：按站位从左到右复制同一个 boss，后续接入不同敌人配置时改为不同 id。
       if (enemyCount > 1) input.bossIds = Array.from({ length: enemyCount }, () => input.bossId);
@@ -125,6 +131,20 @@ export function createBattleScene() {
 
     getItemBarSnapshot() {
       return module?.getSnapshot?.()?.itemBar ?? null;
+    },
+
+    // HUD 用：优先读取战斗画面当前展示的血量 / 杀气，保证回放过程逐帧同步。
+    getBattleHudSnapshot() {
+      const displayed = view?.getPlayerHudSnapshot?.();
+      if (displayed) return displayed;
+      const snapshot = module?.getSnapshot?.();
+      if (!snapshot) return null;
+      return {
+        hp: snapshot.player.hp,
+        maxHp: snapshot.player.maxHp,
+        rage: snapshot.player.rage,
+        maxRage: snapshot.player.maxRage,
+      };
     },
 
     // 战斗中丢弃道具：同步战斗内快照，避免战斗结束回写时复活该道具。

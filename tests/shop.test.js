@@ -66,6 +66,27 @@ test('刷新货架不重置限购次数', async () => {
   );
 });
 
+test('道具栏空位实时计算：丢弃后可立即购买', async () => {
+  const { controller } = await setup();
+  controller.runState.itemBar = [
+    'item_tiegu_talisman',
+    'item_menggong_talisman',
+    'item_poqi_san',
+  ];
+  forceSlots(controller, ['offer_zhanyi', 'offer_wuxing', 'offer_amber']);
+
+  assertEqual(controller.getShopSnapshot().itemBarFree, 0, '满栏时空位为 0');
+  assertEqual(controller.buyShopOffer('items', 'offer_zhanyi').reason, 'barFull', '满栏购买失败');
+
+  controller.discardItemBarSlot(1);
+  const snapshot = controller.getShopSnapshot();
+  assertEqual(snapshot.itemBarFree, 1, '丢弃后空位实时 +1');
+  assertEqual(snapshot.itemBarUsed, 2, '已用格数实时更新');
+
+  assert(controller.buyShopOffer('items', 'offer_zhanyi').ok, '有空位时购买成功');
+  assertEqual(controller.runState.itemBar.filter(Boolean).length, 3, '购买后道具栏重新填满');
+});
+
 test('即时类药品购买后立刻回血且不进入背包', async () => {
   const { controller, column } = await setup();
   controller.runState.hp = 10;

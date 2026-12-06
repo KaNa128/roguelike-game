@@ -309,15 +309,24 @@ export class BattleEngine {
     });
 
     if (state.player.hp <= 0) {
-      // 保命丹：每场首次致死改为保留 1 点生命。
-      const saved = this.buffSystem.consumeDeathSave();
-      if (saved) {
-        state.player.hp = 1;
+      // 被动复活道具（保命丹）：每次致死自动消耗 1 个并满血复活，持有多个可多次触发。
+      const reviveItem = this.config.items.items.find(
+        (item) => item.reviveOnDeath && this.runState.getItemRemaining(item.id) > 0,
+      );
+      if (reviveItem) {
+        this.runState.consumeItem(reviveItem.id);
+        state.player.hp = state.player.maxHp;
         this.emit('heal', {
           actor: 'player',
           target: 'player',
-          value: 1,
-          meta: { hpBefore: 0, hpAfter: 1, reason: 'deathSave', itemId: saved.itemId },
+          value: state.player.maxHp,
+          meta: {
+            hpBefore: 0,
+            hpAfter: state.player.maxHp,
+            reason: 'revive',
+            itemId: reviveItem.id,
+            name: reviveItem.name,
+          },
         });
       } else {
         state.result = 'lose';
@@ -554,9 +563,12 @@ export class BattleEngine {
     const state = this.battleState;
     if (!state || state.result) return { ok: false, reason: 'ended' };
     if (state.phase !== 'PLAYER_PLANNING') return { ok: false, reason: 'phase' };
-    const itemId = this.runState.removeItemBarSlot(index);
-    if (!itemId) return { ok: false, reason: 'empty' };
-    this.applyConsumableEffect(itemId, { slot: index, source: 'itemBar' });
+    const slotItemId = this.runState.getItemBarSlot(index);
+    if (!slotItemId) return { ok: false, reason: 'empty' };
+    // 被动道具由引擎在触发条件满足时消耗，不允许玩家主动使用。
+    if (this.itemsById.get(slotItemId)?.passive) return { ok: false, reason: 'passive' };
+    this.runState.removeItemBarSlot(index);
+    this.applyConsumableEffect(slotItemId, { slot: index, source: 'itemBar' });
     return { ok: true, snapshot: this.getSnapshot() };
   }
 
@@ -567,6 +579,7 @@ export class BattleEngine {
     if (state.phase !== 'PLAYER_PLANNING') return { ok: false, reason: 'phase' };
     const itemId = this.runState.getEquippedItemId(index);
     if (!itemId) return { ok: false, reason: 'empty' };
+    if (this.itemsById.get(itemId)?.passive) return { ok: false, reason: 'passive' };
     if (!this.runState.consumeItem(itemId)) return { ok: false, reason: 'empty' };
     this.applyConsumableEffect(itemId, { slot: index, source: 'potion' });
     return { ok: true, itemId, snapshot: this.getSnapshot() };
@@ -698,6 +711,8 @@ export class BattleEngine {
         normalWeapons: [...this.runState.normalWeapons],
         itemIds: [...this.runState.equippedItemIds],
         attackCosts: { normal: costOf('normal'), special: costOf('special') },
+        // 当前武器可用连招，供左下角出招表展示。
+        combos: this.getWeaponCombos(),
         // 悬停预览：按键 → 该操作在当前队列下会产生的数值，UI 只格式化不计算。
         previews: this.getPanelPreviews(),
       },
@@ -718,6 +733,23 @@ export class BattleEngine {
       rageForecast: this.getRageForecast(),
       scaling: { ...state.scaling },
     };
+  }
+
+  // 当前手持武器可用的玩家连招（含全局连招），供战斗界面左下角出招表渲染。
+  getWeaponCombos() {
+    const weaponId = this.getPanelState().currentOrder[0];
+    const weapon = this.config.weapons.weapons.find((entry) => entry.id === weaponId);
+    const comboIds = weapon?.comboIds ?? [];
+    return comboIds
+      .map((comboId) => this.config.combos.combos.find((combo) => combo.id === comboId))
+      .filter((combo) => combo && combo.owner === 'player')
+      .map((combo) => ({
+        id: combo.id,
+        name: combo.name,
+        pattern: [...combo.pattern],
+        damageMultiplier: combo.bonus?.damageMultiplier ?? 1,
+        extraBossRageCut: combo.bonus?.extraBossRageCut ?? 0,
+      }));
   }
 
   // 面板按键的数值预览：把候选操作接到当前队列末尾，复用连招与 Buff 规则计算。

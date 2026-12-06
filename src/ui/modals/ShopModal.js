@@ -17,6 +17,14 @@ export class ShopModal {
     this.render();
   }
 
+  // HUD 使用 / 丢弃道具后重新拉取快照，保证空位数量与购买按钮实时刷新。
+  refreshSnapshot() {
+    if (!this.api?.ctx?.getShopSnapshot) return;
+    this.snapshot = this.api.ctx.getShopSnapshot();
+    this.message = null;
+    this.render();
+  }
+
   offerLabel(offer) {
     // 道具池商品自带 name（含服务类），优先使用；旧配置没有 name 时按类型兜底。
     if (offer.name) return offer.name;
@@ -44,10 +52,22 @@ export class ShopModal {
     gold.className = 'shop-modal__gold';
     gold.textContent = formatText(this.texts, 'overlay.shop.gold', { gold: this.snapshot.gold });
     head.appendChild(gold);
-    if (this.message) {
+
+    // 道具栏占用实时展示；栏满时常驻提示，避免玩家反复点击才知道买不了。
+    const barState = document.createElement('span');
+    barState.className = 'overlay-muted';
+    barState.textContent = formatText(this.texts, 'overlay.shop.itemBar', {
+      used: this.snapshot.itemBarUsed ?? 0,
+      total: this.snapshot.itemBarTotal ?? 0,
+    });
+    head.appendChild(barState);
+
+    const barFull = this.snapshot.itemBarFree === 0;
+    const messageText = this.message || (barFull ? this.texts['overlay.shop.barFull'] : null);
+    if (messageText) {
       const message = document.createElement('span');
       message.className = 'overlay-muted';
-      message.textContent = this.message;
+      message.textContent = messageText;
       head.appendChild(message);
     }
 
@@ -98,8 +118,12 @@ export class ShopModal {
         button.className = 'overlay-button';
         const owned = offer.owned;
         const soldOut = offer.purchased || (offer.remaining ?? 1) <= 0;
-        const disabled = soldOut || owned || this.snapshot.gold < offer.price;
+        // 战斗消耗道具按个数占格：空位实时为 0 时禁买，避免点击后才提示。
+        const barBlocked =
+          offer.kind === 'item' && offer.mode === 'bar' && this.snapshot.itemBarFree === 0;
+        const disabled = soldOut || owned || barBlocked || this.snapshot.gold < offer.price;
         button.disabled = disabled;
+        if (barBlocked && !soldOut && !owned) button.title = this.texts['overlay.shop.barFull'];
         button.textContent = soldOut
           ? this.texts['overlay.shop.soldOut']
           : owned
@@ -144,6 +168,8 @@ export class ShopModal {
       }
       this.snapshot = result.snapshot;
       this.message = null;
+      // 购买后立即刷新 HUD，道具栏占用与金币实时变化。
+      this.api.ctx.refreshHud?.();
     } else if (result.reason === 'gold') {
       this.message = this.texts['overlay.shop.noGold'];
     } else if (result.reason === 'soldOut') {

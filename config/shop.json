@@ -27,7 +27,7 @@
         { "id": "offer_shixin", "kind": "item", "name": "蚀心毒囊", "category": "战斗消耗", "limit": 1, "effect": "全体敌人受到伤害 +5，持续 3 回合", "itemId": "item_shixin_pouch", "mode": "bar", "price": 0 },
         { "id": "offer_ningshen", "kind": "item", "name": "凝神散", "category": "战斗消耗", "limit": 1, "effect": "本次战斗所有攻击耗气 −5（最低 0）", "itemId": "item_ningshen_san", "mode": "bar", "price": 0 },
         { "id": "offer_jinzhongzhao", "kind": "item", "name": "金钟罩符", "category": "战斗消耗", "limit": 1, "effect": "本次战斗每次受到伤害 −5", "itemId": "item_jinzhongzhao", "mode": "bar", "price": 0 },
-        { "id": "offer_baoming", "kind": "item", "name": "保命丹", "category": "战斗消耗", "limit": 1, "effect": "每场首次生命归零时保留 1 点生命", "itemId": "item_baoming_dan", "mode": "bar", "price": 0 },
+        { "id": "offer_baoming", "kind": "item", "name": "保命丹", "category": "战斗消耗", "limit": 1, "effect": "气血归零时自动消耗并满血复活", "itemId": "item_baoming_dan", "mode": "inventory", "price": 0 },
         { "id": "offer_huifeng", "kind": "item", "name": "回风符", "category": "战斗消耗", "limit": 1, "effect": "每回合开始获得 5 点格挡值", "itemId": "item_huifeng_talisman", "mode": "bar", "price": 0 }
       ]
     }

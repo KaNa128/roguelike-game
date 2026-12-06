@@ -219,7 +219,10 @@
 .chest-modal__image {
   position: relative;
   z-index: 1;
-  max-height: 200px;
+  /* 未开箱、开箱动画、完全打开三种素材尺寸不同，统一缩放到同一视觉盒。 */
+  width: 200px;
+  height: 200px;
+  object-fit: contain;
 }
 
 .chest-modal__stage.is-missing .chest-modal__image {

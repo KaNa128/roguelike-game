@@ -50,6 +50,8 @@ export class SequenceBar {
       if (item.tooltip) attachTooltip(chip, () => item.tooltip);
       this.list.appendChild(chip);
     }
+    // 序列超过一行时自动滚到最新一条，避免刚入队的指令被折叠在可视区外。
+    this.list.scrollTop = this.list.scrollHeight;
   }
 
   // 结算回放时闪烁当前正在执行的操作图标。

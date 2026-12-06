@@ -45,7 +45,7 @@ export class RunController {
     this.floorSeed = seedFromString(`${this.seed}:${this.floor}`);
     this.nodeId = null;
     this.runState = new RunState({ config: this.config });
-    this.map = generateMap({ floor: this.floor, seed: this.floorSeed, config: this.config });
+    this.map = this.createMap(this.floor);
     this.shopSession = null;
     this.shopRng = null;
     this.openedChests.clear();
@@ -66,7 +66,8 @@ export class RunController {
     this.map =
       record.map && Array.isArray(record.map.nodes) && Array.isArray(record.map.rows)
         ? deepClone(record.map)
-        : generateMap({ floor: this.floor, seed: this.floorSeed, config: this.config });
+        : this.createMap(this.floor);
+    this.decorateLegacyMap(this.map);
     this.lastScene = ['home', 'map', 'battle'].includes(record.lastScene)
       ? record.lastScene
       : 'home';
@@ -135,9 +136,61 @@ export class RunController {
   ensureMap() {
     this.ensureRun();
     if (!this.map) {
-      this.map = generateMap({ floor: this.floor, seed: this.floorSeed, config: this.config });
+      this.map = this.createMap(this.floor);
     }
     return this.map;
+  }
+
+  getMaxFloor() {
+    return Math.max(1, Number(this.config.map?.floors) || 1);
+  }
+
+  // 每层 Boss 从 role=boss 的敌人中按本局种子洗牌后依次取用，保证三层不重复。
+  getBossPlan() {
+    const pool = this.config.bosses.bosses.filter((boss) => boss.role === 'boss');
+    const rng = new Rng(seedFromString(`${this.seed}:boss-plan`));
+    const list = [...pool];
+    for (let index = list.length - 1; index > 0; index -= 1) {
+      const swap = rng.int(0, index);
+      [list[index], list[swap]] = [list[swap], list[index]];
+    }
+    return list.slice(0, this.getMaxFloor()).map((boss) => boss.id);
+  }
+
+  getFloorBossId(floor = this.floor) {
+    const plan = this.getBossPlan();
+    const index = Math.min(plan.length, Math.max(1, floor)) - 1;
+    return plan[index] ?? null;
+  }
+
+  createMap(floor) {
+    return generateMap({
+      floor,
+      seed: this.floorSeed,
+      config: this.config,
+      bossId: this.getFloorBossId(floor),
+    });
+  }
+
+  // 旧存档的地图节点没有敌人组成时补齐，保证刷新后仍按同一规则重打。
+  decorateLegacyMap(map) {
+    if (!map || !Array.isArray(map.nodes)) return;
+    if (!map.nodes.some((node) => node.type === 'battle' && (!node.bossId || !node.enemies))) {
+      return;
+    }
+    const minions = this.config.bosses.bosses.filter((boss) => boss.role === 'minion');
+    const rng = new Rng(seedFromString(`${map.seed ?? this.floorSeed}:content`));
+    for (const node of map.nodes) {
+      if (node.type === this.config.map?.bossType && !node.bossId) {
+        node.bossId = this.getFloorBossId(map.floor ?? this.floor);
+      }
+      if (node.type === 'battle') {
+        if (!node.enemies) node.enemies = rng.pickWeighted(this.config.map.battleEnemies).count;
+        if (!node.bossId && minions.length > 0) {
+          node.bossId = minions[rng.int(0, minions.length - 1)].id;
+        }
+      }
+    }
   }
 
   findNode(nodeId) {
@@ -162,6 +215,8 @@ export class RunController {
       specialWeapons: run.specialWeapons,
       items: { ...run.items },
       enhanceCounts: { ...run.enhanceCounts },
+      maxFloor: this.getMaxFloor(),
+      runComplete: Boolean(this.map?.completed),
     });
   }
 
@@ -171,6 +226,8 @@ export class RunController {
       floor: this.floor,
       hp: run.hp,
       maxHp: run.maxHp,
+      // 战斗外杀气按满条渲染；战斗内由场景覆写为实时值。
+      rage: this.config.battleConfig.player.maxRage,
       maxRage: this.config.battleConfig.player.maxRage,
       gold: run.gold,
       skillPoints: run.skillPoints,
@@ -199,6 +256,11 @@ export class RunController {
           name: weapon.name,
           category: weapon.category,
           attacks: deepClone(weapon.attacks),
+          // 武器表展示用：把 comboIds 解析成可直接渲染的连招摘要。
+          combos: (weapon.comboIds ?? [])
+            .map((comboId) => this.config.combos.combos.find((combo) => combo.id === comboId))
+            .filter((combo) => combo && combo.owner === 'player')
+            .map((combo) => ({ name: combo.name, pattern: [...combo.pattern] })),
           enhanceLevel: run.getEnhanceLevel(weapon.id),
         })),
       items: this.config.items.items.map((item) => ({
@@ -231,12 +293,15 @@ export class RunController {
 
   getBattleInput(overrides = {}) {
     const run = this.ensureRun();
-    const bossId = overrides.bossId ?? this.config.bosses.bosses[0]?.id;
-    if (!bossId) throw new Error('RunController.getBattleInput: 配置中没有任何 Boss');
+    const node = overrides.nodeId ? this.findNode(overrides.nodeId) : null;
+    const bossId =
+      overrides.bossId ?? node?.bossId ?? this.getFloorBossId(this.floor) ?? this.config.bosses.bosses[0]?.id;
+    if (!bossId) throw new Error('RunController.getBattleInput: 配置中没有任何敌人');
 
     if (overrides.nodeId !== undefined) this.nodeId = overrides.nodeId;
     return {
       bossId,
+      enemies: overrides.enemies ?? node?.enemies ?? 1,
       scaling: overrides.scaling ?? { floor: this.floor },
       playerSavedData: run.toSavedData(),
     };
@@ -284,11 +349,16 @@ export class RunController {
   }
 
   advanceFloor() {
+    // 最后一层 Boss 完成后不再升层，标记整局通关。
+    if (this.floor >= this.getMaxFloor()) {
+      if (this.map) this.map.completed = true;
+      return;
+    }
     this.floor += 1;
     this.floorSeed = seedFromString(`${this.seed}:${this.floor}`);
     this.nodeId = null;
     this.shopSession = null;
-    this.map = generateMap({ floor: this.floor, seed: this.floorSeed, config: this.config });
+    this.map = this.createMap(this.floor);
   }
 
   // ---- 事件 / 宝箱 ---------------------------------------------------
@@ -456,7 +526,17 @@ export class RunController {
         }),
       };
     });
-    return { gold: run.gold, columns };
+    // 道具栏空位实时计算：商店购买与 UI 展示都以这里的值为准，避免用打开商店时的旧快照。
+    const itemBar = [...run.itemBar];
+    const itemBarFree = itemBar.filter((entry) => !entry).length;
+    return {
+      gold: run.gold,
+      itemBar,
+      itemBarTotal: itemBar.length,
+      itemBarUsed: itemBar.length - itemBarFree,
+      itemBarFree,
+      columns,
+    };
   }
 
   buyShopOffer(columnId, offerId) {
@@ -677,6 +757,8 @@ export class RunController {
     const run = this.ensureRun();
     const item = this.config.items.items.find((entry) => entry.id === itemId);
     if (!item) return { ok: false, reason: 'unknown' };
+    // 被动道具由引擎自动触发，不能手动装备到药品槽。
+    if (item.passive) return { ok: false, reason: 'passive' };
 
     if (run.isItemEquipped(itemId)) {
       run.unequipItem(itemId);

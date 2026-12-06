@@ -61,11 +61,14 @@ export class SceneShell {
         if (action === 'itemBarUse') {
           this.context?.useItemBarSlot?.(detail);
           this.refreshHud();
+          // 商店等浮层保持打开时，同步刷新其中的道具栏空位与购买按钮。
+          this.context?.refreshOverlay?.();
           return;
         }
         if (action === 'itemBarDiscard') {
           this.context?.discardItemBarSlot?.(detail);
           this.refreshHud();
+          this.context?.refreshOverlay?.();
           return;
         }
         this.context?.openOverlay?.(action);

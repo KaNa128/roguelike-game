@@ -80,7 +80,13 @@ export function createMapScene() {
     if (node.id !== snapshot.currentNodeId) ctx.resetShopSession();
 
     if (node.type === 'battle' || node.type === 'boss') {
-      ctx.navigate('battle', { nodeId: node.id, nodeType: node.type });
+      ctx.navigate('battle', {
+        nodeId: node.id,
+        nodeType: node.type,
+        bossId: node.bossId,
+        enemies: node.enemies,
+        floor: snapshot.floor,
+      });
       return;
     }
 

@@ -236,6 +236,7 @@
 |---|---|---|---|
 | `id` | string | 是 | 如 `boss_01` |
 | `name` | string | 是 | 显示名 |
+| `role` | `"minion"` \| `"boss"` | 是 | `minion` 进普通战斗节点小兵池；`boss` 进每层 Boss 池 |
 | `maxHp` | number | 是 | 基础血量（缩放前） |
 | `maxRage` | number | 是 | 杀气上限，不随回合回满 |
 | `maxBlock` | integer | 是 | 敌人格挡值上限，每次格挡动作 +5，超过上限不增加 |
@@ -594,7 +595,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | `switch` | 切换执行 | `fromWeaponId`, `toWeaponId` |
 | `damage` | 造成伤害 | `hpBefore`, `hpAfter`, `absorbed`（格挡值抵消量） |
 | `blockChange` | 格挡值获得或抵消伤害 | `side`, `before`, `after`, `reason`: `gain` \| `absorb`；`bossIndex` |
-| `heal` | 药品 / 道具回血、持续回复、保命丹生效 | `hpBefore`, `hpAfter`, `reason` |
+| `heal` | 药品 / 道具回血、持续回复、保命丹满血复活 | `hpBefore`, `hpAfter`, `reason`: `item` \| `buff` \| `revive` |
 | `rageChange` | 杀气变动 | `side`, `before`, `after`, `reason` |
 | `specialUsesChange` | 特殊次数变动 | `before`, `after` |
 | `skip` | 操作被跳过 | `reason`: `rageZero` \| `specialUsesEmpty` \| `break` \| `defeated`；`bossIndex` |
@@ -765,10 +766,11 @@ for each switch 指令 in queue（按 seq 升序）:
 9. 攻击的 `rageCost / damage / bossRageCut` 非负且最多 1 位小数；`effects.json` 只校验 `id` 唯一。
 10. `battle.config.json` 的 `turn / player / switch / queue / specialUses / combo / panel / display` 字段类型与固定值；`player.defaultLoadout` 两把普通 + 两把特殊武器必须存在且类别匹配。
 11. `panel` 的全部键位（`normalGroup / specialGroup / itemGroup / defendKey / switchKey / undoKey / submitKey`）非空且全局唯一；`specialGroup` 引用特殊武器，`itemGroup.itemId` 为 `null` 或已存在物品。
-12. `map.rows ≥ 3`；`startType = "event"`；`bossType = "boss"`；`1 ≤ columns.min ≤ columns.max`。
-13. `map.nodeTypes[].id` 只能是 `battle / event / chest / shop / boss`，权重为非负整数且总和大于 0，必须包含 `battle`。
+12. `map.rows ≥ 3`；`map.floors ≥ 1`；`startType = "event"`；`bossType = "boss"`；`1 ≤ columns.min ≤ columns.max`。
+13. `map.nodeTypes[].id` 只能是 `battle / event / chest / shop / boss`，权重为非负整数且总和大于 0，必须包含 `battle`；`battleEnemies` 必须按楼层提供非空数组，`count` 为 1~3 的整数、权重为非负整数且每层总和大于 0。
+13.1 `bosses[].role` 只能是 `minion / boss`；`role = "boss"` 的数量必须不少于 `map.floors`，且至少存在 1 个 `role = "minion"`，否则无法保证每层 Boss 不重复。
 14. `events[].choices` 固定 3 项；`effects[].kind` 只能是 `gold / hp / skillPoint / enhanceCount / item`，`itemId` / `enhanceCategory` 引用必须存在。
-15. `chests[].gif` 位于 `assets/chests/`；`rewards` 使用与事件相同的 Effect 结构。
+15. `chests[].gif` 与可选 `closedImage / openedImage` 均位于 `assets/chests/`；有 `openedImage` 时 `openDurationMs` 必须是正整数；`rewards` 使用与事件相同的 Effect 结构。
 16. `shop.columns[].offers` 非空；`price` / `refresh.baseCost` / `refresh.costStep` 为非负整数；商品 `kind` 必须与栏位匹配（`weapons → weapon`、`items → item`、`enhance → enhance`），`enhance.amount ≥ 1`。
 17. `skills` 有且仅有一个空前置的根节点且 `cost = 0`；`prerequisiteIds` 必须存在、无自引用且无环；`upgrades.enhancement.maxLevel ≥ 1` 且 `categories[].id` 只能是 `normalWeapon / specialWeapon`（药品升级本期不做）。
 18. `scenes.scenes` 非空且 id 唯一、`background` 位于 `assets/backgrounds/`（不限制 id 枚举，运行时只注册 `home / map / battle`）；`ui.texts` 必须是非空对象。
@@ -784,6 +786,7 @@ for each switch 指令 in queue（按 seq 升序）:
 {
   "schemaVersion": 1,
   "rows": 8,
+  "floors": 3,
   "startType": "event",
   "bossType": "boss",
   "columns": { "min": 2, "max": 4 },
@@ -792,6 +795,11 @@ for each switch 指令 in queue（按 seq 升序）:
     { "id": "event", "weight": 18 },
     { "id": "chest", "weight": 15 },
     { "id": "shop", "weight": 15 }
+  ],
+  "battleEnemies": [
+    [{ "count": 1, "weight": 1 }],
+    [{ "count": 1, "weight": 7 }, { "count": 2, "weight": 2 }],
+    [{ "count": 1, "weight": 7 }, { "count": 2, "weight": 2 }, { "count": 3, "weight": 1 }]
   ]
 }
 ```
@@ -799,11 +807,15 @@ for each switch 指令 in queue（按 seq 升序）:
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `rows` | integer | 是 | 总行数，含底部起始行与顶部 Boss 行，≥ 3 |
+| `floors` | integer | 是 | 整局固定层数，≥ 1；最后一层 Boss 完成后整局通关 |
 | `startType` | string | 是 | 底部唯一节点类型，固定 `event` |
 | `bossType` | string | 是 | 顶部唯一节点类型，固定 `boss` |
 | `columns.min` / `.max` | integer | 是 | 中间行节点数范围，`1 ≤ min ≤ max` |
 | `nodeTypes[].id` | string | 是 | `battle` / `event` / `chest` / `shop` / `boss` |
 | `nodeTypes[].weight` | integer | 是 | 中间行抽取权重，≥ 0，总和 > 0；`battle` 权重必须存在 |
+| `battleEnemies` | `{ count, weight }[][]` | 是 | 按楼层分组的敌人数量权重，下标 `floor - 1`；第 1 层固定 1 人，第 2 层 1~2 人，第 3 层 1~3 人 |
+| `battleEnemies[f][].count` | integer | 是 | 战斗节点敌人数量，1~3 |
+| `battleEnemies[f][].weight` | integer | 是 | 该层数量抽取权重，≥ 0，每层总和 > 0 |
 
 `MapGraph`（运行时，由 `MapGenerator.generateMap` 输出并写入存档）：
 
@@ -814,6 +826,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | `rows` | string[][] | 行优先的节点 id 网格，`rows[0]` 为底部起始行 |
 | `nodes` | MapNode[] | 全部节点平铺列表 |
 | `completedNodeIds` | string[] | 已完成节点 id |
+| `completed` | boolean | 最后一层 Boss 完成后为 `true`，表示整局通关 |
 
 **MapNode**
 
@@ -823,6 +836,8 @@ for each switch 指令 in queue（按 seq 升序）:
 | `row` | integer | 0 基行号，0 为底部起始行 |
 | `col` | integer | 行内横向序号 |
 | `type` | string | `battle` / `event` / `chest` / `shop` / `boss` |
+| `bossId` | string | 该节点使用的敌人 id：战斗节点为小兵，Boss 节点为每层唯一 Boss |
+| `enemies` | integer | 仅战斗节点：敌人数量，按 `battleEnemies` 权重抽取 |
 | `nextIds` | string[] | 连通的上一行节点 id，顶部 Boss 为 `[]` |
 
 约束：
@@ -831,6 +846,9 @@ for each switch 指令 in queue（按 seq 升序）:
 - 相邻行按归一化列位置就近连线，每个非顶部节点出度 1~2，且每个节点至少 1 个入边。
 - 每层生成后立即写入存档，当层内不再重算；升层时用新的 `floorSeed` 重新生成。
 - 节点完成状态不入 `MapNode`，统一记在 `completedNodeIds`。
+- 整局层数由 `floors` 固定；每层顶部 Boss 从 `role = "boss"` 池按本局种子洗牌后依次取用，层与层之间不重复。
+- 普通战斗节点的敌人从 `role = "minion"` 池随机，数量按该层 `battleEnemies[floor - 1]` 权重抽取：第 1 层固定 1 人，第 2 层 1~2 人，第 3 层 1~3 人。
+- 最后一层 Boss 完成后不再升层，`MapGraph.completed = true`，战斗结算页显示通关文案并返回首页清档。
 
 ### 9.2 `events.json`
 
@@ -889,7 +907,10 @@ for each switch 指令 in queue（按 seq 升序）:
     {
       "id": "chest_old",
       "name": "旧木箱",
-      "gif": "assets/chests/old_chest.gif",
+      "closedImage": "assets/chests/chest_closed.png",
+      "gif": "assets/chests/chest_open.gif",
+      "openDurationMs": 960,
+      "openedImage": "assets/chests/chest_opened.png",
       "rewards": [{ "kind": "gold", "value": 25 }]
     }
   ]
@@ -900,7 +921,10 @@ for each switch 指令 in queue（按 seq 升序）:
 |---|---|---|---|
 | `id` | string | 是 | 唯一 |
 | `name` | string | 是 | 宝箱显示名 |
-| `gif` | string | 是 | `assets/chests/` 下的开箱 GIF |
+| `closedImage` | string | 否 | `assets/chests/` 下的未开箱静帧，缺省时直接显示 `gif` |
+| `gif` | string | 是 | `assets/chests/` 下的开箱 GIF，只播放一遍 |
+| `openDurationMs` | integer | 条件 | 有 `openedImage` 时必填，GIF 播放时长（毫秒） |
+| `openedImage` | string | 否 | `assets/chests/` 下的完全打开静帧，GIF 播完后替换显示 |
 | `rewards` | Effect[] | 是 | 固定奖励，全部生效 |
 
 运行时接口：
@@ -954,6 +978,8 @@ for each switch 指令 in queue（按 seq 升序）:
 | `enemyRageCut` | number | 否 | 顶部道具栏使用时立刻削减当前目标敌人杀气，默认 0 |
 | `desc` | string | 否 | 道具效果说明；无 `heal` / `enemyRageCut` 等结构化数值时由 HUD 悬停与菜单展示 |
 | `battleEffects` | ItemBattleEffect[] | 否 | 使用后施加的战斗 Buff / Debuff，默认 `[]` |
+| `passive` | boolean | 否 | 被动道具：不可主动使用，不进入药品槽与快捷栏，默认 `false` |
+| `reviveOnDeath` | boolean | 否 | 气血归零时自动消耗 1 个并满血复活；持有多个可多次触发，默认 `false` |
 | `usesPerBattle` / `initialCount` | integer | 是 | 每场使用次数与初始存量 |
 | `animDurationMs` | integer | 否 | 使用表现时长 |
 
@@ -961,13 +987,13 @@ for each switch 指令 in queue（按 seq 升序）:
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `kind` | string | 是 | `comboDamage` / `damageTaken` / `bossRageCut` / `enemyDamageTaken` / `rageCostReduction` / `turnStartHeal` / `turnStartBlock` / `deathSave` |
+| `kind` | string | 是 | `comboDamage` / `damageTaken` / `bossRageCut` / `enemyDamageTaken` / `rageCostReduction` / `turnStartHeal` / `turnStartBlock` |
 | `value` | number | 是 | 修正值；`damageTaken` 为负表示减伤、为正表示增伤；最低 0 的修正由结算层保证 |
 | `duration` | `"turn"` \| `"battle"` | 否 | 默认 `turn`；`battle` 表示整场战斗持续，`turn` 在本回合结算后移除 |
 | `durationTurns` | integer | 否 | 有限回合数，如 `enemyDamageTaken` 的 3 回合；缺省按 1 回合处理 |
 
 - `comboDamage` 只加成触发连招的那一段攻击；`bossRageCut` 加成玩家每次攻击的削杀气；`enemyDamageTaken` 作用于全体存活敌人。
-- `turnStartHeal` / `turnStartBlock` 在每个回合开始时结算；`deathSave` 每场战斗首次致死时保留 1 点生命并消耗自身。
+- `turnStartHeal` / `turnStartBlock` 在每个回合开始时结算；被动复活由 `reviveOnDeath` 道具在气血归零时直接触发，不落 Buff。
 - 运行时落在 `battleState.buffs.player[]` / `battleState.buffs.boss[]`，元素为 `{ itemId, name, description, kind, value, remainingTurns }`；`remainingTurns = null` 表示整场持续。
 
 **ShopSession**（运行时，离开商店后保留，选择下一个节点时丢弃）
@@ -984,13 +1010,15 @@ for each switch 指令 in queue（按 seq 升序）:
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `gold` | integer | 当前金币 |
+| `itemBar` | (string \| null)[] | 当前道具栏槽位快照 |
+| `itemBarTotal` / `itemBarUsed` / `itemBarFree` | integer | 道具栏总格 / 已占用 / 空闲格数，每次取快照实时计算 |
 | `columns[].id` / `.titleKey` | string | 栏位信息 |
 | `columns[].refreshCount` / `.refreshCost` | integer | 已刷新次数与当前刷新价 |
 | `columns[].offers[]` | object | 商品模板字段 + `purchased` + `owned`（仅武器） |
 
 运行时接口：
 
-- `buyShopOffer(columnId, offerId)` → `{ ok, reason?, snapshot? }`；`reason` 为 `purchased / owned / gold`，未知商品直接抛错。
+- `buyShopOffer(columnId, offerId)` → `{ ok, reason?, snapshot? }`；`reason` 为 `soldOut / owned / noTarget / barFull / gold`，未知商品直接抛错。
 - `refreshShopColumn(columnId)` → `{ ok, reason?, snapshot? }`；`reason` 为 `gold`，未知栏位直接抛错。
 
 约束：
@@ -1104,7 +1132,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `equipment.normalWeapons` / `.specialWeapons` | string[] | 两把普通 / 两把特殊武器 |
-| `weapons[]` | object | `id / name / category / attacks / enhanceLevel` |
+| `weapons[]` | object | `id / name / category / attacks / combos / enhanceLevel`；`combos` 为 `{ name, pattern }[]`，供武器表展示连招 |
 | `items[]` | object | `id / name / heal / usesPerBattle / remaining / equipped` |
 | `equippedItemIds` | (string \| null)[] | 药品槽装备表，长度等于 `panel.itemGroup` 槽数 |
 | `enhanceCounts` | object | 两类（普通武器 / 特殊武器）剩余次数 |
