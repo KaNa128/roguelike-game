@@ -4,6 +4,7 @@
     {
       "id": "boss_01",
       "name": "小兵 刀",
+      "role": "minion",
       "maxHp": 100,
       "maxRage": 30,
       "maxBlock": 10,
@@ -81,6 +82,7 @@
     {
       "id": "boss_02",
       "name": "末影龙",
+      "role": "boss",
       "maxHp": 160,
       "maxRage": 40,
       "maxBlock": 20,
@@ -158,6 +160,7 @@
     {
       "id": "boss_03",
       "name": "奶龙",
+      "role": "boss",
       "maxHp": 220,
       "maxRage": 45,
       "maxBlock": 20,
@@ -235,6 +238,7 @@
     {
       "id": "boss_04",
       "name": "小兵 盾",
+      "role": "minion",
       "maxHp": 120,
       "maxRage": 30,
       "maxBlock": 15,
@@ -312,6 +316,7 @@
     {
       "id": "boss_05",
       "name": "独眼巨鹿",
+      "role": "boss",
       "maxHp": 200,
       "maxRage": 35,
       "maxBlock": 15,
@@ -389,6 +394,7 @@
     {
       "id": "boss_06",
       "name": "双足翼龙",
+      "role": "boss",
       "maxHp": 180,
       "maxRage": 40,
       "maxBlock": 10,

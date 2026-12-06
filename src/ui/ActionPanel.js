@@ -63,7 +63,12 @@ export class ActionPanel {
     comboEmpty.className = 'panel-combo__empty';
     comboEmpty.textContent = this.texts['panel.comboEmpty'];
 
-    comboSection.append(comboTitle, comboEmpty);
+    const comboList = document.createElement('div');
+    comboList.className = 'panel-combo__list';
+    this.comboListEl = comboList;
+    this.comboEmptyEl = comboEmpty;
+
+    comboSection.append(comboTitle, comboEmpty, comboList);
 
     // 第一列：当前手持普通武器 + 切换 / 格挡
     const normalSection = document.createElement('div');
@@ -140,6 +145,40 @@ export class ActionPanel {
 
   setButtonLabel(button, text) {
     button.textContent = text;
+  }
+
+  // 左下角出招表：展示当前武器可用的连招与加成，按钮化零散拼接由引擎快照提供。
+  renderCombos(combos) {
+    if (!this.comboListEl) return;
+    this.comboListEl.innerHTML = '';
+    this.comboEmptyEl.hidden = combos.length > 0;
+    for (const combo of combos) {
+      const row = document.createElement('div');
+      row.className = 'panel-combo__item';
+
+      const pattern = document.createElement('span');
+      pattern.className = 'panel-combo__pattern';
+      pattern.textContent = combo.pattern
+        .map((token) => this.texts[token === 'special' ? 'icon.attack.special' : 'icon.attack.normal'])
+        .join(' → ');
+
+      const name = document.createElement('span');
+      name.className = 'panel-combo__name';
+      name.textContent = combo.name;
+
+      row.append(pattern, name);
+
+      const bonus = [];
+      if (combo.damageMultiplier !== 1) {
+        bonus.push(this.t('panel.comboDamage', { value: toFixed1(combo.damageMultiplier) }));
+      }
+      if (combo.extraBossRageCut > 0) {
+        bonus.push(this.t('panel.comboRageCut', { value: toFixed1(combo.extraBossRageCut) }));
+      }
+      if (bonus.length > 0) attachTooltip(row, () => bonus.join('\n'));
+
+      this.comboListEl.appendChild(row);
+    }
   }
 
   // 攻击按键预览：数值全部来自引擎快照 panel.previews，这里只做文案拼装。
@@ -229,22 +268,16 @@ export class ActionPanel {
     const group =
       panel.normalGroup.find((entry) => entry.slot === activeSlot) ?? panel.normalGroup[0];
     const weapon = this.weaponMap.get(activeWeaponId);
-    this.normalTitle.textContent = this.texts['panel.slot']
-      .replace('{key}', String(group.slot))
-      .replace('{name}', weapon?.name ?? '—');
+    // 面板只显示武器名，键位与耗气等细节保留在悬停提示中。
+    this.normalTitle.textContent = weapon?.name ?? '—';
 
-    // 普通武器的普攻与特殊攻击都只看杀气，不显示次数。
-    const costs = snapshot.panel.attackCosts ?? { normal: 0, special: 0 };
+    this.renderCombos(snapshot.panel.combos ?? []);
+
+    // 普通武器的普攻与特殊攻击都只看杀气；数值细节通过悬停提示展示。
     this.normalButton.dataset.key = group.keys.normal;
     this.specialButton.dataset.key = group.keys.special;
-    this.setButtonLabel(
-      this.normalButton,
-      `${group.keys.normal} ${this.texts['panel.normal']} · ${this.t('panel.rageCost', { value: costs.normal })}`,
-    );
-    this.setButtonLabel(
-      this.specialButton,
-      `${group.keys.special} ${this.texts['panel.special']} · ${this.t('panel.rageCost', { value: costs.special })}`,
-    );
+    this.setButtonLabel(this.normalButton, this.texts['panel.normal']);
+    this.setButtonLabel(this.specialButton, this.texts['panel.special']);
 
     // 特殊武器共用每场次数池；展示推演后的剩余次数，入队后即时减少。
     const specialLeft = snapshot.rageForecast?.specialUsesRemaining ?? snapshot.specialUses.remaining;
@@ -252,10 +285,7 @@ export class ActionPanel {
       const weaponEntry = this.weaponMap.get(groupEntry.weaponId);
       const button = this.staticButtons.get(groupEntry.key);
       if (button) {
-        this.setButtonLabel(
-          button,
-          `${groupEntry.key} ${weaponEntry?.name ?? groupEntry.weaponId} (${specialLeft})`,
-        );
+        this.setButtonLabel(button, `${weaponEntry?.name ?? groupEntry.weaponId} (${specialLeft})`);
       }
     }
 
@@ -265,13 +295,13 @@ export class ActionPanel {
       // 键位对应玩家的装备槽，未装备时显示空槽占位。
       const itemId = snapshot.panel.itemIds?.[index] ?? null;
       if (!itemId) {
-        this.setButtonLabel(button, `${groupEntry.key} ${this.texts['panel.itemEmpty']}`);
+        this.setButtonLabel(button, this.texts['panel.itemEmpty']);
         return;
       }
       const item = this.itemMap.get(itemId);
       const runtime = snapshot.items.find((entry) => entry.id === itemId);
       const remaining = runtime?.remaining ?? 0;
-      this.setButtonLabel(button, `${groupEntry.key} ${item?.name ?? itemId} (${remaining})`);
+      this.setButtonLabel(button, `${item?.name ?? itemId} (${remaining})`);
     });
 
     if (this.switchButton) {

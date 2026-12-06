@@ -179,6 +179,8 @@ export class CombatResolver {
         hpDamage,
         animDurationMs: attack?.animDurationMs ?? 0,
         bossIndex,
+        // 回放时按该指令的武器播放 GIF，不受后续切换影响。
+        weaponId: command.weaponId,
       },
     });
 

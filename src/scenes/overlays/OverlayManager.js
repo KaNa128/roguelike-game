@@ -117,6 +117,13 @@ export class OverlayManager {
     return this.currentId;
   }
 
+  // 当前浮层按最新状态重绘（例如商店打开时 HUD 改动了道具栏）。
+  refreshCurrent() {
+    if (!this.instance?.refreshSnapshot) return false;
+    this.instance.refreshSnapshot();
+    return true;
+  }
+
   destroy() {
     this.teardown(null);
   }

@@ -7,12 +7,12 @@
 | `battle.config.json` | 全局规则常量：回合、杀气、防御、切换、连招、面板、显示 |
 | `weapons.json` | 武器数值、动画、升级/铸魂引用（预留） |
 | `combos.json` | 连招 pattern 与加成 |
-| `bosses.json` | Boss 数值、阶段权重、行为、缩放 |
+| `bosses.json` | 敌人数值、阶段权重、行为、缩放；`role` 区分小兵与层 Boss |
 | `effects.json` | 治疗 / Buff / Debuff 原子效果 |
-| `items.json` | 药品 / 战斗道具：回血、削气与 `battleEffects` 战斗 Buff |
+| `items.json` | 药品 / 战斗道具：回血、削气、`battleEffects` 战斗 Buff；`passive` + `reviveOnDeath` 表示致死自动满血复活的被动道具 |
 | `upgrades.json` | 装备强化规则（`enhancement`）；武器升级树本期不做 |
 | `scenes.json` | 场景注册（仅 home / map / battle）、背景路径、转场时长 |
-| `map.json` | 路线图生成：行数、分叉范围、节点类型权重 |
+| `map.json` | 路线图生成：层数、行数、分叉范围、节点类型权重、战斗节点敌人数量权重 |
 | `events.json` | 事件文案、配图与选项效果 |
 | `chests.json` | 宝箱奖励与开箱表现 |
 | `shop.json` | 商店三栏、商品、价格与刷新规则 |
@@ -38,11 +38,14 @@
 - `weapons.comboIds` 必须存在；`weapons.upgradeTreeId` / `soulForgeId` 为预留字段，当前恒为 `null`（`upgrades` 树与 `soulforge` 未落地，不校验引用）。
 - `bosses.phases[].actionWeights[].actionId` 必须存在于同 Boss 的 `actions`。
 - `bosses.reward` / `dropPoolId` 为预留字段，`drops.json` 未落地，当前 `bosses.json` 不写该字段，`Validator` 不校验掉落引用。
+- `bosses[].role` 只能是 `minion / boss`；`minion` 进普通战斗节点敌人池，`boss` 进每层 Boss 池。`role = "boss"` 的数量必须 ≥ `map.floors`，且至少存在 1 个 `minion`。
 - `combos.weaponId` / `bossId` 必须存在。
 - `scenes.scenes[*].id` 必须非空且唯一；`background` 必须是 `assets/backgrounds/` 下的相对路径；文件缺失时由样式兜底，但键不得缺失。`Validator` 不限制 id 枚举，运行时只注册 `home / map / battle`。
 - `map.nodeTypes[].id` 必须属于 `battle / event / chest / shop / boss`；权重为非负整数且总和大于 0，必须包含 `battle`。
+- `map.floors` 为整局固定层数；每层顶部 Boss 由 `role = "boss"` 池按本局种子洗牌取用，三层不重复；最后一层 Boss 完成后整局通关，不再升层。
+- `map.battleEnemies[]` 按楼层分组（下标 `floor - 1`）定义普通战斗节点敌人数量权重：第 1 层固定 1 人，第 2 层 1~2 人，第 3 层 1~3 人；敌人 id 从 `role = "minion"` 池随机。
 - `events[].choices[].effects[]` 使用 `{ kind, value, itemId?, enhanceCategory? }`；`kind` 只能是 `gold / hp / skillPoint / enhanceCount / item`，`itemId` / `enhanceCategory` 必须存在；选项数量固定为 3，`image` 必须在 `assets/events/` 下。
-- `chests[].rewards[]` 使用与事件相同的 Effect 结构；`gif` 必须是 `assets/chests/` 下的相对路径。
+- `chests[].rewards[]` 使用与事件相同的 Effect 结构；`gif` 与可选 `closedImage / openedImage` 必须是 `assets/chests/` 下的相对路径；有 `openedImage` 时必须配置正整数 `openDurationMs`，GIF 播完一遍后切换为静帧。
 - `shop.columns[].offers[].weaponId` / `itemId` / `enhanceCategory` 必须存在；`kind` 必须与栏位匹配（`weapons → weapon`、`items → item / enhance / skillPoint / upgradeSkill / respec / maxRage / refreshVoucher`），每栏至少 1 个货架位（`offers` 或 `pool + slotCount`）。
 - `shop.columns[].pool[].limit` 为 ≥1 的整数，按单次商店会话计数；`item` 类 `mode` 只能是 `inventory / immediate / bar`。
 - `shop.columns[].refresh.baseCost` / `costStep` 为非负整数；刷新涨价规则由这两项表达，不写公式。

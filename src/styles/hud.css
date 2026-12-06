@@ -220,11 +220,12 @@
 }
 
 .hud__bar--rage .hud__bar-fill {
-  background: linear-gradient(90deg, #8a6a2f, var(--gold-soft));
+  /* 与战斗界面杀气条保持同一配色。 */
+  background: linear-gradient(90deg, #2a6a67, var(--jade));
 }
 
 .hud__bar-value {
-  min-width: 52px;
+  min-width: 66px;
   text-align: right;
   color: var(--ink-dim);
   font-variant-numeric: tabular-nums;
@@ -280,7 +281,7 @@
   }
 
   .hud__bar-value {
-    min-width: 44px;
+    min-width: 58px;
   }
 
   .scene-shell[data-scene="battle"] .battle-shell {

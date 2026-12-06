@@ -498,6 +498,23 @@
   align-content: flex-start;
 }
 
+/* 操作序列只占一行高度，超出后纵向滚动，避免把玩家立绘顶出画面。 */
+.fighter__sequence .sequence__list {
+  max-height: 42px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fighter__sequence .sequence__list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.fighter__sequence .sequence__list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(214, 168, 92, 0.35);
+}
+
 .sequence__empty {
   font-size: 12px;
   color: var(--ink-muted);
@@ -706,6 +723,41 @@
   letter-spacing: 0.06em;
   color: var(--ink-muted);
   text-align: center;
+}
+
+.panel-combo__empty[hidden] {
+  display: none;
+}
+
+.panel-combo__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.panel-combo__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(214, 168, 92, 0.1);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.panel-combo__pattern {
+  color: var(--gold-soft);
+  letter-spacing: 0.08em;
+}
+
+.panel-combo__name {
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .panel-section {

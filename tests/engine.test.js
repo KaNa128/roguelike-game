@@ -340,25 +340,32 @@ test('金钟罩符：本次战斗每次受到伤害 −5', async () => {
   assertEqual(taken[1].value, 1, '第 2 回合仍减为 1');
 });
 
-test('保命丹：每场首次生命归零时保留 1 点生命', async () => {
+test('保命丹：被动消耗并在致死时满血复活，可多次触发', async () => {
   const { module, events, getPayload } = await setup();
-  module.engine.runState.addToItemBar('item_baoming_dan');
-  assert(module.useItemBarSlot(0).ok, '保命丹应可使用');
+  module.engine.runState.addItem('item_baoming_dan', 2);
+  const maxHp = module.getSnapshot().player.maxHp;
 
   module.engine.battleState.player.hp = 1;
   forceIntent(module, [bossAttack(6)]);
   module.submitPlan();
-  assertEqual(module.getSnapshot().player.hp, 1, '首次致死应保留 1 点生命');
+  assertEqual(module.getSnapshot().player.hp, maxHp, '首次致死应满血复活');
   assertEqual(module.getSnapshot().result, null, '不应判负');
   assert(
-    events.some((event) => event.type === 'heal' && event.meta.reason === 'deathSave'),
-    '应派发保命事件',
+    events.some((event) => event.type === 'heal' && event.meta.reason === 'revive'),
+    '应派发复活事件',
   );
+  assertEqual(module.engine.runState.getItemRemaining('item_baoming_dan'), 1, '应消耗 1 个保命丹');
 
   module.engine.battleState.player.hp = 1;
   forceIntent(module, [bossAttack(6)]);
   module.submitPlan();
-  assertEqual(getPayload()?.result, 'lose', '保命丹消耗后再次致死应判负');
+  assertEqual(module.getSnapshot().player.hp, maxHp, '持有多个保命丹应再次复活');
+  assertEqual(module.engine.runState.getItemRemaining('item_baoming_dan'), 0, '保命丹应耗尽');
+
+  module.engine.battleState.player.hp = 1;
+  forceIntent(module, [bossAttack(6)]);
+  module.submitPlan();
+  assertEqual(getPayload()?.result, 'lose', '保命丹耗尽后致死应判负');
 });
 
 test('回风符：每回合开始获得 5 点格挡值', async () => {

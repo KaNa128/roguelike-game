@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "rows": 8,
+  "floors": 3,
   "startType": "event",
   "bossType": "boss",
   "columns": {
@@ -12,5 +13,10 @@
     { "id": "event", "weight": 18 },
     { "id": "chest", "weight": 15 },
     { "id": "shop", "weight": 15 }
+  ],
+  "battleEnemies": [
+    [{ "count": 1, "weight": 1 }],
+    [{ "count": 1, "weight": 7 }, { "count": 2, "weight": 2 }],
+    [{ "count": 1, "weight": 7 }, { "count": 2, "weight": 2 }, { "count": 3, "weight": 1 }]
   ]
 }

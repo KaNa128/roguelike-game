@@ -18,6 +18,9 @@ export function createSceneContext({ manager, runController, config, createBattl
     getHudSnapshot: () => {
       const snapshot = runController.getHudSnapshot();
       const scene = manager.currentScene?.();
+      // 战斗中血量 / 杀气以战斗实时快照为准，保证顶部栏与战斗界面同步。
+      const battleHud = scene?.getBattleHudSnapshot?.();
+      if (battleHud) Object.assign(snapshot, battleHud);
       // 战斗中道具栏以战斗内快照为准，使用后立刻反映到 HUD。
       const battleBar = scene?.getItemBarSnapshot?.();
       if (battleBar) snapshot.itemBar = battleBar;
@@ -55,6 +58,7 @@ export function createSceneContext({ manager, runController, config, createBattl
       return outcome;
     },
     refreshHud: () => refreshHud?.(),
+    refreshOverlay: () => overlayManager.refreshCurrent(),
     applyBattleResult: (payload, meta) => runController.applyBattleResult(payload, meta),
     startRun: (options) => runController.startRun(options),
     abandonRun: () => runController.resetRun(),

@@ -26,7 +26,8 @@ export class ChestModal {
     const image = document.createElement('img');
     image.className = 'chest-modal__image';
     image.alt = this.chest.name;
-    image.src = this.chest.gif;
+    // 未开启时优先显示静帧，点击开箱后再播放 GIF，避免动画在开箱前自动循环。
+    image.src = this.chest.closedImage || this.chest.gif;
     image.addEventListener('error', () => stage.classList.add('is-missing'));
     const glyph = document.createElement('span');
     glyph.className = 'chest-modal__glyph';
@@ -57,7 +58,16 @@ export class ChestModal {
     button.textContent = this.texts['overlay.chest.opened'];
     const result = this.api.ctx.openChest(this.nodeId);
     this.rewards = result.rewards ?? [];
-    this.container.querySelector('.chest-modal__stage')?.classList.add('is-open');
+    const stage = this.container.querySelector('.chest-modal__stage');
+    stage?.classList.add('is-open');
+    const image = stage?.querySelector('.chest-modal__image');
+    if (image && this.chest.gif) image.src = this.chest.gif;
+    // GIF 只播一遍：按配置时长结束后换成完全打开的静帧。
+    if (image && this.chest.openedImage && Number(this.chest.openDurationMs) > 0) {
+      setTimeout(() => {
+        if (image.isConnected) image.src = this.chest.openedImage;
+      }, this.chest.openDurationMs);
+    }
     this.renderRewards(this.rewards);
   }
 

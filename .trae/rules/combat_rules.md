@@ -70,7 +70,7 @@ BOSS_INTENT → PLAYER_PLANNING → PRE_CHECK → SETTLEMENT → TURN_END
 - 阶段划分：HP > 50 为第一阶段（普攻 70% / 特殊 30%）；HP ≤ 50 为第二阶段（普攻 40% / 特殊 60%）。
 - 排序随机，按权重抽取，同一回合内可重复。
 - Boss 攻击伤害占位：普攻 6、特殊 10（可调）。
-- 无尽模式按层数缩放：`effective = base × (1 + perFloor × (floor - 1))`，结果 `round1`，字段见 `SCHEMA.md` §3.5。
+- 按层数缩放（整局固定 3 层）：`effective = base × (1 + perFloor × (floor - 1))`，结果 `round1`，字段见 `SCHEMA.md` §3.5。
 
 ## 8. 指令与面板
 
@@ -103,6 +103,7 @@ BOSS_INTENT → PLAYER_PLANNING → PRE_CHECK → SETTLEMENT → TURN_END
 - 次数耗尽后 3.1 / 3.2 按钮置灰；次数同样纳入排布期推演。
 - 特殊武器不消耗杀气，因此不受杀气归零 / 锁定影响，只要共享次数未耗尽即可使用。
 - 药品（4.1 / 4.2）在排布阶段点击立即使用并生效，不进入操作队列、不可撤回、不影响连招；每场次数由 `items.json` 配置。
+- 被动道具（`passive: true`）不进入药品槽与快捷栏，也不能主动使用；其中 `reviveOnDeath: true` 的保命丹在玩家气血归零时自动消耗 1 个并满血复活，持有多个可多次触发。
 
 ## 10. 结算要点
 

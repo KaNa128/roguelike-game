@@ -587,15 +587,32 @@ export class InventoryView {
     return lines;
   }
 
+  // 武器表中展示该武器可用的连招（引用 combos.json，不重复计算数值）。
+  comboLines(weapon) {
+    const combos = (weapon.comboIds ?? [])
+      .map((comboId) => this.config.combos?.combos?.find((combo) => combo.id === comboId))
+      .filter((combo) => combo && combo.owner === 'player');
+    return combos.map((combo) => this.t('inventory.comboLine', {
+      name: combo.name,
+      pattern: combo.pattern
+        .map((token) => this.texts[token === 'special' ? 'inventory.attack.special' : 'inventory.attack.normal'])
+        .join(' → '),
+    }));
+  }
+
   detailLines(entry) {
     if (entry.type === 'normal' || entry.type === 'special') {
       const lines = [];
       if (entry.slot) {
         lines.push(this.t('inventory.equipSlot', { slot: this.texts[entry.slot.labelKey] }));
       }
-      return lines.concat(this.attackLines(entry.data));
+      return lines.concat(this.attackLines(entry.data), this.comboLines(entry.data));
     }
     if (entry.type === 'item') {
+      // 被动道具没有主动使用次数，只展示触发说明与剩余数量。
+      if (entry.data.passive) {
+        return [entry.data.desc ?? '', this.t('inventory.uses', { n: entry.remaining })].filter(Boolean);
+      }
       return [
         this.t('inventory.heal', { value: toFixed1(entry.data.heal ?? 0) }),
         this.t('inventory.uses', { n: entry.remaining }),
@@ -608,13 +625,19 @@ export class InventoryView {
   entryTooltip(entry) {
     const lines = [entry.name, this.categoryLabel(entry)];
     if (entry.type === 'item') {
-      lines.push(this.t('inventory.heal', { value: toFixed1(entry.data.heal ?? 0) }));
-      lines.push(this.t('inventory.uses', { n: entry.remaining }));
+      if (entry.data.passive) {
+        if (entry.data.desc) lines.push(entry.data.desc);
+        lines.push(this.t('inventory.uses', { n: entry.remaining }));
+      } else {
+        lines.push(this.t('inventory.heal', { value: toFixed1(entry.data.heal ?? 0) }));
+        lines.push(this.t('inventory.uses', { n: entry.remaining }));
+      }
     } else if (entry.type === 'accessory') {
       if (entry.data.description) lines.push(entry.data.description);
     } else {
       if (entry.slot) lines.push(this.t('inventory.equipSlot', { slot: this.texts[entry.slot.labelKey] }));
       lines.push(...this.attackLines(entry.data));
+      lines.push(...this.comboLines(entry.data));
     }
     return lines.filter(Boolean).join('\n');
   }

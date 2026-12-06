@@ -243,9 +243,11 @@ export class HudView {
     this.hpFill.style.width = `${Math.max(0, Math.min(1, hpRatio)) * 100}%`;
     this.hpValue.textContent = `${snapshot.hp.toFixed(0)} / ${snapshot.maxHp.toFixed(0)}`;
 
-    // 杀气条固定显示上限，战斗外按满条渲染。
-    this.rageFill.style.width = '100%';
-    this.rageValue.textContent = snapshot.maxRage.toFixed(1);
+    // 战斗中显示实时杀气；战斗外缺省按满条渲染。
+    const rage = Number.isFinite(snapshot.rage) ? snapshot.rage : snapshot.maxRage;
+    const rageRatio = snapshot.maxRage > 0 ? rage / snapshot.maxRage : 0;
+    this.rageFill.style.width = `${Math.max(0, Math.min(1, rageRatio)) * 100}%`;
+    this.rageValue.textContent = `${rage.toFixed(1)} / ${snapshot.maxRage.toFixed(1)}`;
 
     this.goldValue.textContent = String(snapshot.gold);
     for (const [key, element] of this.enhanceValues) {

@@ -243,6 +243,18 @@ export class InventoryModal {
         });
         detail.appendChild(line);
       }
+      // 武器表内展示该武器的连招，与战斗界面左下角出招表保持一致。
+      for (const combo of entry.weapon.combos ?? []) {
+        const line = document.createElement('p');
+        line.className = 'inventory-modal__line';
+        line.textContent = this.t('inventory.comboLine', {
+          name: combo.name,
+          pattern: combo.pattern
+            .map((token) => this.texts[token === 'special' ? 'inventory.attack.special' : 'inventory.attack.normal'])
+            .join(' → '),
+        });
+        detail.appendChild(line);
+      }
       detail.appendChild(this.buildEnhance(entry.weapon));
       return detail;
     }

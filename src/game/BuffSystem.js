@@ -93,18 +93,4 @@ export class BuffSystem {
       }
     }
   }
-
-  // 保命丹：每场首次致死时拦截，返回是否触发。
-  consumeDeathSave() {
-    const list = this.list('player');
-    const index = list.findIndex((buff) => buff.kind === 'deathSave' && buff.value > 0);
-    if (index < 0) return null;
-    const [buff] = list.splice(index, 1);
-    this.emit('buffExpired', {
-      actor: 'player',
-      target: 'player',
-      meta: { side: 'player', buff: { ...buff }, reason: 'deathSave' },
-    });
-    return buff;
-  }
 }

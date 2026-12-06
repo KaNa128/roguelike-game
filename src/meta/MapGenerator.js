@@ -4,12 +4,21 @@
 
 import { Rng } from '../game/Rng.js';
 
-export function generateMap({ floor, seed, config }) {
+export function generateMap({ floor, seed, config, bossId = null }) {
   const mapConfig = config.map;
   if (!mapConfig) throw new Error('MapGenerator: 缺少 config/map.json');
+  if (!Array.isArray(mapConfig.battleEnemies)) {
+    throw new Error('MapGenerator: config/map.json 缺少 battleEnemies');
+  }
+  // 敌人数量按楼层配置：第 1 层固定 1 人，第 2 层 1~2 人，第 3 层 1~3 人。
+  const floorEnemies = mapConfig.battleEnemies[floor - 1];
+  if (!Array.isArray(floorEnemies) || floorEnemies.length === 0) {
+    throw new Error(`MapGenerator: config/map.json 缺少第 ${floor} 层的 battleEnemies 配置`);
+  }
 
   const rng = new Rng(seed);
   const totalRows = mapConfig.rows;
+  const minions = (config.bosses?.bosses ?? []).filter((boss) => boss.role === 'minion');
   const rows = [];
   const nodes = [];
 
@@ -26,6 +35,12 @@ export function generateMap({ floor, seed, config }) {
       else type = rng.pickWeighted(mapConfig.nodeTypes).id;
 
       const node = { id: `f${floor}_r${row}_c${col}`, row, col, type, nextIds: [] };
+      if (type === mapConfig.bossType && bossId) node.bossId = bossId;
+      if (type === 'battle') {
+        // 敌人数量按当前楼层对应的权重随机，人数上限逐层放宽。
+        node.enemies = rng.pickWeighted(floorEnemies).count;
+        if (minions.length > 0) node.bossId = minions[rng.int(0, minions.length - 1)].id;
+      }
       rowNodes.push(node);
       nodes.push(node);
     }

@@ -14,7 +14,7 @@
     { "id": "item_shixin_pouch", "name": "蚀心毒囊", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500, "desc": "全体敌人受到伤害 +5，持续 3 回合", "battleEffects": [{ "kind": "enemyDamageTaken", "value": 5, "durationTurns": 3 }] },
     { "id": "item_ningshen_san", "name": "凝神散", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500, "desc": "本次战斗所有攻击耗气 −5（最低 0）", "battleEffects": [{ "kind": "rageCostReduction", "value": 5, "duration": "battle" }] },
     { "id": "item_jinzhongzhao", "name": "金钟罩符", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500, "desc": "本次战斗每次受到伤害 −5", "battleEffects": [{ "kind": "damageTaken", "value": -5, "duration": "battle" }] },
-    { "id": "item_baoming_dan", "name": "保命丹", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500, "desc": "每场首次生命归零时保留 1 点生命", "battleEffects": [{ "kind": "deathSave", "value": 1, "duration": "battle" }] },
+    { "id": "item_baoming_dan", "name": "保命丹", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500, "passive": true, "reviveOnDeath": true, "desc": "气血归零时自动消耗 1 个并满血复活，可叠加多次" },
     { "id": "item_huifeng_talisman", "name": "回风符", "heal": 0, "usesPerBattle": 1, "initialCount": 0, "animDurationMs": 500, "desc": "每回合开始获得 5 点格挡值", "battleEffects": [{ "kind": "turnStartBlock", "value": 5, "duration": "battle" }] }
   ]
 }

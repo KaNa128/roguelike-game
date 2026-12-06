@@ -21,6 +21,12 @@ export class BattleView {
     this.texts = config.ui.texts;
     this.interactive = false;
     this.lastSnapshot = null;
+    // 通关标记由场景层写入，结算浮层据此显示通关文案。
+    this.runComplete = false;
+    // 结算回放时当前生效的武器，随 turnStart / switch 事件更新。
+    this.replayWeaponId = null;
+    // 当前画面上实际展示的血量 / 杀气，供顶部 HUD 与战斗界面逐帧同步。
+    this.hudValues = null;
     // 所有敌人共用同一套渲染组件；下标 0 为主敌人，其余为动态副本。
     this.enemyUnits = [];
     this.activeEnemyIndex = 0;
@@ -49,6 +55,11 @@ export class BattleView {
   // 不同武器的立绘画布留白不同，按素材目录切换缩放规则，保证切换后角色视觉大小一致。
   applyPlayerArt(art) {
     this.playerArt = art ?? null;
+    this.applyPlayerArtScale(art);
+  }
+
+  // 缩放规则只跟随「当前正在展示的立绘」，避免异步恢复空闲帧时沿用别的武器缩放。
+  applyPlayerArtScale(art) {
     const idle = art?.idle ?? '';
     const zoomed = idle.includes('/单手剑/');
     this.playerImg.classList.toggle('is-zoomed', zoomed);
@@ -57,6 +68,16 @@ export class BattleView {
       : idle.includes('/单手剑/')
         ? 'sword_single'
         : '';
+  }
+
+  // 切换回放用的当前武器：只改立绘与待机 GIF，不改战斗数值。
+  useWeaponArt(weaponId) {
+    this.replayWeaponId = weaponId ?? this.replayWeaponId;
+    const weapon = this.weaponMap.get(this.replayWeaponId);
+    if (!weapon?.art) return null;
+    this.applyPlayerArt(weapon.art);
+    this.playerGif.show(weapon.art.idle, false);
+    return weapon;
   }
 
   // 部分 Boss 素材主体只占画布一小块，视觉上放大；其余保持原尺寸。
@@ -306,6 +327,8 @@ export class BattleView {
 
     const playerWeapon = this.weaponMap.get(snapshot.panel.currentOrder[0]);
     this.applyPlayerArt(playerWeapon?.art ?? null);
+    // 结算回放结束后统一回到当前武器的空闲帧，避免残留上一把武器的攻击 / 受击 GIF。
+    if (playerWeapon?.art) this.playerGif.show(playerWeapon.art.idle, false);
 
     const enemies = snapshot.enemies ?? [
       {
@@ -332,6 +355,12 @@ export class BattleView {
     this.phaseEl.textContent = this.texts['label.phase'][snapshot.phase] ?? snapshot.phase;
 
     this.playerBars.render(snapshot.player);
+    this.hudValues = {
+      hp: snapshot.player.hp,
+      maxHp: snapshot.player.maxHp,
+      rage: snapshot.player.rage,
+      maxRage: snapshot.player.maxRage,
+    };
     this.playerBuffs.render(snapshot.buffs?.player ?? []);
     this.playerBreakBadge.classList.add('hidden');
     this.setBlockBadge(this.playerBlockBadge, snapshot.player.block);
@@ -375,6 +404,11 @@ export class BattleView {
     this.actionPanel.render(snapshot);
 
     if (snapshot.result) this.showResult(snapshot.result);
+  }
+
+  // 顶部 HUD 读取：返回当前画面上已展示的血量 / 杀气。
+  getPlayerHudSnapshot() {
+    return this.hudValues ? { ...this.hudValues } : null;
   }
 
   buildQueueItems(snapshot) {
@@ -499,23 +533,31 @@ export class BattleView {
     const art = side === 'player' ? this.playerArt : unit?.art;
     const gif = side === 'player' ? this.playerGif : unit?.gif;
     if (!art || !gif) return;
+    if (side === 'player') this.applyPlayerArtScale(art);
     gif.show(art.hurt);
     const timer = setTimeout(() => {
       if (side === 'boss') {
         const enemy = this.lastSnapshot?.enemies?.[bossIndex];
         gif.show(enemy?.breaking ? art.break : art.idle);
       } else {
-        gif.show(art.idle);
+        // 回放期间可能已切换武器，恢复空闲帧时按当前立绘重新应用缩放。
+        if (!this.playerArt) return;
+        this.applyPlayerArtScale(this.playerArt);
+        this.playerGif.show(this.playerArt.idle);
       }
     }, 600);
     this.flashTimers.set(`${side}-gif-${bossIndex}`, timer);
   }
 
-  showAttack(side, bossIndex = 0) {
+  // 玩家攻击按指令快照的武器播放 GIF，避免切换后统一用最后一把武器。
+  showAttack(side, bossIndex = 0, artOverride = null) {
     const unit = this.unitAt(bossIndex);
-    const art = side === 'player' ? this.playerArt : unit?.art;
+    const art = artOverride ?? (side === 'player' ? this.playerArt : unit?.art);
     const gif = side === 'player' ? this.playerGif : unit?.gif;
-    if (art && gif) gif.show(art.attack);
+    if (!art || !gif) return;
+    // 攻击 GIF 可能属于另一把武器，缩放必须跟随这条攻击的素材，而不是面板当前武器。
+    if (side === 'player') this.applyPlayerArtScale(art);
+    gif.show(art.attack);
   }
 
   applyEvent(event) {
@@ -524,6 +566,8 @@ export class BattleView {
         this.turnEl.textContent = this.t('battle.turn', { turn: event.turn });
         this.phaseEl.textContent = this.texts['label.phase'].BOSS_INTENT;
         this.setActive(null);
+        // 每回合从基础武器顺序开始回放，切换指令之后再换成新武器。
+        this.useWeaponArt(this.lastSnapshot?.panel?.baseOrder?.[0]);
         break;
       case 'intentRevealed': {
         const items = event.meta.items ?? [];
@@ -543,12 +587,19 @@ export class BattleView {
       case 'damage': {
         const bossIndex = this.eventBossIndex(event);
         this.setActive(event.actor, bossIndex);
-        this.showAttack(event.actor, bossIndex);
+        const weaponArt =
+          event.actor === 'player' && event.meta?.weaponId
+            ? this.weaponMap.get(event.meta.weaponId)?.art ?? null
+            : null;
+        this.showAttack(event.actor, bossIndex, weaponArt);
         this.showHurt(event.target, bossIndex);
         this.flash(event.target, bossIndex);
         this.playerSequence.highlight(event.sourceOpId);
         this.unitAt(bossIndex)?.intent.highlight(event.sourceOpId);
-        if (event.target === 'player') this.playerBars.setHp(event.meta.hpAfter);
+        if (event.target === 'player') {
+          this.playerBars.setHp(event.meta.hpAfter);
+          if (this.hudValues) this.hudValues.hp = event.meta.hpAfter;
+        }
         if (event.target === 'boss') this.unitAt(bossIndex)?.bars.setHp(event.meta.hpAfter);
         const hpDamage = event.meta.hpDamage ?? event.value;
         if (event.meta.absorbed > 0 && hpDamage <= 0) {
@@ -577,13 +628,19 @@ export class BattleView {
         break;
       }
       case 'heal':
-        if (event.target === 'player') this.playerBars.setHp(event.meta.hpAfter);
+        if (event.target === 'player') {
+          this.playerBars.setHp(event.meta.hpAfter);
+          if (this.hudValues) this.hudValues.hp = event.meta.hpAfter;
+        }
         this.playerSequence.highlight(event.sourceOpId);
         this.feedback.toast(`+${toFixed1(event.value)}`, 'heal');
         break;
       case 'rageChange': {
         const bossIndex = this.eventBossIndex(event);
-        if (event.meta.side === 'player') this.playerBars.setRage(event.meta.after);
+        if (event.meta.side === 'player') {
+          this.playerBars.setRage(event.meta.after);
+          if (this.hudValues) this.hudValues.rage = event.meta.after;
+        }
         if (event.meta.side === 'boss') this.unitAt(bossIndex)?.bars.setRage(event.meta.after);
         break;
       }
@@ -610,12 +667,8 @@ export class BattleView {
       case 'switch': {
         this.playerSequence.highlight(event.sourceOpId);
         this.feedback.toast(this.texts['toast.switch'], 'switch');
-        // 切换执行后立刻换用新武器的立绘，后续攻击/受击也用新武器动画。
-        const weapon = this.weaponMap.get(event.meta.toWeaponId);
-        if (weapon?.art) {
-          this.applyPlayerArt(weapon.art);
-          this.playerGif.show(weapon.art.idle, false);
-        }
+        // 切换执行后，后续操作才换成新武器立绘；切换前的攻击仍用旧武器 GIF。
+        this.useWeaponArt(event.meta.toWeaponId);
         break;
       }
       case 'breakStart': {
@@ -677,11 +730,16 @@ export class BattleView {
   showResult(result) {
     const bossName = this.lastSnapshot?.bossName ?? '';
     this.overlay.classList.remove('hidden');
-    this.resultTitle.textContent = result === 'win' ? this.texts['status.win'] : this.texts['status.lose'];
-    this.resultDesc.textContent =
-      result === 'win'
-        ? this.t('result.winDesc', { boss: bossName })
-        : this.t('result.loseDesc', { boss: bossName });
+    if (result === 'win' && this.runComplete) {
+      this.resultTitle.textContent = this.texts['status.runComplete'];
+      this.resultDesc.textContent = this.texts['result.runCompleteDesc'];
+    } else {
+      this.resultTitle.textContent = result === 'win' ? this.texts['status.win'] : this.texts['status.lose'];
+      this.resultDesc.textContent =
+        result === 'win'
+          ? this.t('result.winDesc', { boss: bossName })
+          : this.t('result.loseDesc', { boss: bossName });
+    }
     this.setInteractive(false);
   }
 }

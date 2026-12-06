@@ -24,13 +24,15 @@ const EVENT_DURATION = {
 };
 
 export class BattlePresenter {
-  constructor({ module, view, config, scheduler = new Scheduler(), onSettled = null }) {
+  constructor({ module, view, config, scheduler = new Scheduler(), onSettled = null, onEvent = null }) {
     this.module = module;
     this.view = view;
     this.config = config;
     this.scheduler = scheduler;
     // 回放结束回调：外层用它同步 HUD（道具栏可用性依赖当前阶段）。
     this.onSettled = onSettled;
+    // 单条事件应用回调：HUD 按战斗画面逐帧同步血量 / 杀气。
+    this.onEvent = onEvent;
     this.pending = [];
     this.playing = false;
     this.unsubscribe = null;
@@ -74,6 +76,7 @@ export class BattlePresenter {
     while (this.pending.length > 0) {
       const event = this.pending.shift();
       this.view.applyEvent(event);
+      this.onEvent?.(event);
       await this.scheduler.wait(this.durationFor(event));
     }
 
@@ -117,7 +120,11 @@ export class BattlePresenter {
     const itemIndex = panel.itemGroup.findIndex((group) => group.key === key);
     if (itemIndex >= 0) {
       const used = this.module.usePotionSlot(itemIndex);
-      if (used?.ok) this.view.render(this.module.getSnapshot());
+      if (used?.ok) {
+        this.view.render(this.module.getSnapshot());
+        // 药品会直接改血量 / 杀气，立即通知外层刷新 HUD。
+        this.onEvent?.({ type: 'itemUsed', meta: {} });
+      }
       return;
     }
 

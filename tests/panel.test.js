@@ -198,6 +198,22 @@ test('切换后 2.x 绑定第二把武器，撤回后恢复', async () => {
   assertEqual(module.enqueue('1.1').command.weaponId, 'sword_single', '1.1 绑定第一把武器');
 });
 
+test('结算伤害事件按指令武器标记 weaponId，切换前后各自绑定', async () => {
+  const { module } = await createModule();
+  module.engine.battleState.intent = { ...module.engine.battleState.intent, items: [] };
+  const events = [];
+  module.subscribe((event) => events.push(event));
+
+  assert(module.enqueue('1.1').ok, '切换前普攻入队');
+  assert(module.enqueue('switch').ok, '切换入队');
+  assert(module.enqueue('2.1').ok, '切换后普攻入队');
+  module.submitPlan();
+
+  const damage = events.filter((event) => event.type === 'damage' && event.actor === 'player');
+  assertEqual(damage[0]?.meta.weaponId, 'sword_single', '切换前攻击绑定旧武器 GIF');
+  assertEqual(damage[1]?.meta.weaponId, 'two_hand_blade', '切换后攻击绑定新武器 GIF');
+});
+
 test('撤回为 LIFO', async () => {
   const { module } = await createModule();
   module.enqueue('1.1');
