@@ -16,6 +16,19 @@ export class EventModal {
     this.renderChoices();
   }
 
+  buildTitle() {
+    const title = document.createElement('h3');
+    title.className = 'event-modal__title';
+    if (this.event.tier === 'floorStart') {
+      const badge = document.createElement('span');
+      badge.className = 'event-modal__badge';
+      badge.textContent = this.texts['overlay.event.chapter'];
+      title.appendChild(badge);
+    }
+    title.append(this.event.title);
+    return title;
+  }
+
   renderChoices() {
     this.container.innerHTML = '';
     this.container.classList.add('event-modal');
@@ -30,9 +43,7 @@ export class EventModal {
 
     const content = document.createElement('div');
     content.className = 'event-modal__content';
-    const title = document.createElement('h3');
-    title.className = 'event-modal__title';
-    title.textContent = this.event.title;
+    const title = this.buildTitle();
     const desc = document.createElement('p');
     desc.className = 'event-modal__desc';
     desc.textContent = this.event.description;
@@ -65,9 +76,7 @@ export class EventModal {
     const content = document.createElement('div');
     content.className = 'event-modal__content event-modal__content--result';
 
-    const title = document.createElement('h3');
-    title.className = 'event-modal__title';
-    title.textContent = this.event.title;
+    const title = this.buildTitle();
 
     const desc = document.createElement('p');
     desc.className = 'event-modal__desc';

@@ -25,7 +25,8 @@ const CONFIG_BASE_URL = new URL('../../config/', import.meta.url);
 async function fetchJson(name, url) {
   let response;
   try {
-    response = await fetch(url);
+    // 禁用缓存：避免修改配置后浏览器仍读到旧 JSON，导致校验与配置内容不一致。
+    response = await fetch(url, { cache: 'no-store' });
   } catch (error) {
     throw new Error(`配置加载失败：${name}（${url}）无法访问，请通过 HTTP 静态服务器打开页面。`, {
       cause: error,

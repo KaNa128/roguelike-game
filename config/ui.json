@@ -190,6 +190,7 @@
     "scene.battle.winHint": "击破首领可进入下一层",
     "overlay.close": "关闭",
     "overlay.event.title": "奇遇",
+    "overlay.event.chapter": "章节事件",
     "overlay.event.choose": "请选择",
     "overlay.event.leave": "离开",
     "overlay.chest.title": "宝箱",

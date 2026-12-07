@@ -368,8 +368,31 @@ export class RunController {
     if (!Array.isArray(list) || list.length === 0) {
       throw new Error(`RunController: config/${collectionKey}.json 没有可用条目`);
     }
+    if (collectionKey === 'events') {
+      // 层首节点固定播放该层的章节事件；普通事件池永远不包含章节事件。
+      if (this.isFloorStartNode(nodeId)) {
+        const chapter = list.find(
+          (entry) => entry.tier === 'floorStart' && entry.floor === this.floor,
+        );
+        if (!chapter) {
+          throw new Error(
+            `RunController: 第 ${this.floor} 层缺少章节事件（tier=floorStart, floor=${this.floor}）`,
+          );
+        }
+        return chapter;
+      }
+      const pool = list.filter((entry) => entry.tier !== 'floorStart');
+      if (pool.length > 0) {
+        return pool[seedFromString(`${this.floorSeed}:${nodeId}`) % pool.length];
+      }
+    }
     const index = seedFromString(`${this.floorSeed}:${nodeId}`) % list.length;
     return list[index];
+  }
+
+  isFloorStartNode(nodeId) {
+    const node = this.map?.nodes?.find((entry) => entry.id === nodeId);
+    return node ? node.row === 0 : false;
   }
 
   getEventSnapshot(nodeId) {
@@ -418,7 +441,8 @@ export class RunController {
           run.gold = Math.max(0, run.gold + value);
           break;
         case 'hp':
-          run.hp = Math.min(run.maxHp, run.hp + value);
+          // 外层没有战斗外的死亡结算：事件扣血最低保留 1 点，避免残血触发后出现 0/负数气血。
+          run.hp = Math.max(1, Math.min(run.maxHp, run.hp + value));
           break;
         case 'skillPoint':
           run.skillPoints = Math.max(0, run.skillPoints + value);

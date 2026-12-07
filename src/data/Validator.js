@@ -729,6 +729,34 @@ class ConfigValidator {
         }
       });
     });
+
+    // 章节事件：每层起点必须且只能有一条 floorStart 事件，保证首节点必然是当层章节事件。
+    const chapterFloors = new Set();
+    root.events.forEach((event, index) => {
+      if (!isPlainObject(event) || event.tier === undefined) return;
+      const path = `events.json.events[${index}]`;
+      if (!this.check(event.tier === 'floorStart', `${path}.tier`, '仅允许 floorStart')) return;
+      if (!this.check(isInteger(event.floor) && event.floor >= 1, `${path}.floor`, '章节事件必须填写正整数 floor')) {
+        return;
+      }
+      if (chapterFloors.has(event.floor)) {
+        this.fail(`${path}.floor`, `第 ${event.floor} 层章节事件重复`);
+      }
+      chapterFloors.add(event.floor);
+    });
+    const floorTotal = this.config.map?.floors;
+    if (isInteger(floorTotal)) {
+      for (let floor = 1; floor <= floorTotal; floor += 1) {
+        if (!chapterFloors.has(floor)) {
+          this.fail('events.json.events', `缺少第 ${floor} 层的章节事件（tier=floorStart）`);
+        }
+      }
+      root.events.forEach((event, index) => {
+        if (isPlainObject(event) && isInteger(event.floor) && event.floor > floorTotal) {
+          this.fail(`events.json.events[${index}].floor`, `不能超过地图层数 ${floorTotal}`);
+        }
+      });
+    }
   }
 
   validateChests() {
