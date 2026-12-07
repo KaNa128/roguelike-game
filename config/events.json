@@ -52,6 +52,93 @@
           "effects": [{ "kind": "enhanceCount", "enhanceCategory": "normalWeapon", "value": 1 }]
         }
       ]
+    },
+    {
+      "id": "event_chapter_1",
+      "title": "入世",
+      "image": "assets/events/chapter_1.jpg",
+      "tier": "floorStart",
+      "floor": 1,
+      "tags": "第1层·章节事件 / 功能向",
+      "description": "你踏出山门，晨光落在刀鞘上。老掌门立在石阶前，最后问你一句：“想清楚要带什么上路。”",
+      "choices": [
+        {
+          "id": "manual",
+          "label": "带一册剑谱",
+          "result": "你把剑谱贴身收好，掌门的眼中露出一点赞许。",
+          "effects": [{ "kind": "skillPoint", "value": 1 }]
+        },
+        {
+          "id": "medicine",
+          "label": "带一包伤药",
+          "result": "你接过伤药，朝山门深揖一礼。",
+          "effects": [{ "kind": "item", "itemId": "potion_heal", "value": 1 }]
+        },
+        {
+          "id": "money",
+          "label": "带一袋盘缠",
+          "result": "你掂了掂钱袋，转身走进晨雾。",
+          "effects": [{ "kind": "gold", "value": 20 }]
+        }
+      ]
+    },
+    {
+      "id": "event_chapter_2",
+      "title": "中局",
+      "image": "assets/events/chapter_2.jpg",
+      "tier": "floorStart",
+      "floor": 2,
+      "tags": "第2层·章节事件 / 功能向",
+      "description": "山雨欲来，你在破驿里歇脚。案上摆着三样东西：一封无名信、一只药囊、一块磨刀石。",
+      "choices": [
+        {
+          "id": "letter",
+          "label": "拆开无名信",
+          "result": "信里只有几行心得，字迹潦草，却正中你的关窍。",
+          "effects": [{ "kind": "skillPoint", "value": 1 }]
+        },
+        {
+          "id": "pouch",
+          "label": "用掉药囊",
+          "result": "药力化开，胸口的旧伤松快了不少。",
+          "effects": [{ "kind": "hp", "value": 25 }]
+        },
+        {
+          "id": "whetstone",
+          "label": "借磨刀石砺刃",
+          "result": "刀刃重新泛起冷光，握在手里稳了几分。",
+          "effects": [{ "kind": "enhanceCount", "enhanceCategory": "normalWeapon", "value": 1 }]
+        }
+      ]
+    },
+    {
+      "id": "event_chapter_3",
+      "title": "决战",
+      "image": "assets/events/chapter_3.jpg",
+      "tier": "floorStart",
+      "floor": 3,
+      "tags": "第3层·章节事件 / 功能向",
+      "description": "最后一层的风带着血腥味。你在断崖前生起篝火，必须决定把最后的本钱押在哪里。",
+      "choices": [
+        {
+          "id": "rest",
+          "label": "调息",
+          "result": "火光渐稳，你的呼吸也沉了下来。",
+          "effects": [{ "kind": "hp", "value": 30 }]
+        },
+        {
+          "id": "sharpen",
+          "label": "砺刃",
+          "result": "你把兵刃磨到极处，刃口映出跳动的火。",
+          "effects": [{ "kind": "enhanceCount", "enhanceCategory": "specialWeapon", "value": 1 }]
+        },
+        {
+          "id": "meditate",
+          "label": "悟招",
+          "result": "风声、火声、心跳声渐渐合一，你在出刀前想通了那一式。",
+          "effects": [{ "kind": "skillPoint", "value": 2 }]
+        }
+      ]
     }
   ]
 }
