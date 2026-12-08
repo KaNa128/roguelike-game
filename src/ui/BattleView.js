@@ -9,6 +9,11 @@ import { InventoryView } from './InventoryView.js';
 import { FeedbackLayer } from './FeedbackLayer.js';
 import { GifPlayer } from './anim/GifPlayer.js';
 
+// 战斗表现特效：只做叠加播放，不参与任何数值结算。
+const BATTLE_FX = {
+  heal: { src: 'assets/fx/heal.gif', durationMs: 2900 },
+};
+
 export class BattleView {
   constructor({ root, config, onKey, onInventory = null, onTargetSelect = null }) {
     this.root = root;
@@ -41,6 +46,7 @@ export class BattleView {
     }
 
     this.flashTimers = new Map();
+    this.fxTimers = new Map();
     this.build();
   }
 
@@ -102,6 +108,7 @@ export class BattleView {
           <section class="fighter fighter--player" data-side="player">
             <div class="portrait portrait--player">
               <img class="portrait__img" alt="" />
+              <img class="portrait__fx" alt="" aria-hidden="true" />
               <span class="portrait__fallback">侠</span>
             </div>
             <div class="fighter__panel">
@@ -157,6 +164,7 @@ export class BattleView {
     this.bossBlockBadge = this.root.querySelector('[data-boss-block]');
     this.playerImg = this.playerEl.querySelector('.portrait__img');
     this.bossImg = this.bossEl.querySelector('.portrait__img');
+    this.playerFxImg = this.playerEl.querySelector('.portrait__fx');
     this.turnEl = this.root.querySelector('.battle-turn');
     this.phaseEl = this.root.querySelector('.battle-phase');
     this.titleEl = this.root.querySelector('.battle-title');
@@ -560,6 +568,29 @@ export class BattleView {
     gif.show(art.attack);
   }
 
+  // 玩家回血特效：只做透明 GIF 叠加，不参与任何数值结算。
+  playFx(kind) {
+    const fx = BATTLE_FX[kind];
+    if (!fx) return;
+    const img = this.playerFxImg;
+    if (!img) return;
+    const key = 'player';
+    const previous = this.fxTimers.get(key);
+    if (previous) clearTimeout(previous);
+    // 清空后重设 src，连续触发同一特效时也会从头播放。
+    img.classList.remove('is-playing');
+    img.removeAttribute('src');
+    void img.offsetWidth;
+    img.dataset.fx = kind;
+    img.src = fx.src;
+    img.classList.add('is-playing');
+    const timer = setTimeout(() => {
+      img.classList.remove('is-playing');
+      this.fxTimers.delete(key);
+    }, fx.durationMs);
+    this.fxTimers.set(key, timer);
+  }
+
   applyEvent(event) {
     switch (event.type) {
       case 'turnStart':
@@ -631,6 +662,10 @@ export class BattleView {
         if (event.target === 'player') {
           this.playerBars.setHp(event.meta.hpAfter);
           if (this.hudValues) this.hudValues.hp = event.meta.hpAfter;
+        }
+        // 药品 / 道具回血时才播治疗特效；复活与 Buff 回血保持原表现。
+        if (event.target === 'player' && event.meta.source && event.meta.reason !== 'revive') {
+          this.playFx('heal');
         }
         this.playerSequence.highlight(event.sourceOpId);
         this.feedback.toast(`+${toFixed1(event.value)}`, 'heal');
