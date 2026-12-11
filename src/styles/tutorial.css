@@ -1,0 +1,180 @@
+/* 新手教程浮层：聚光灯遮罩、高亮挖孔、气泡与入口 / 收尾弹窗（设计文档 §10）。
+   层级高于 overlay-host（z-index 60），保证事件演示步骤能盖住并照亮事件面板。 */
+
+.tutorial-host {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}
+
+/* 入口 / 收尾弹窗复用 modals.css 的遮罩 + 面板，但 tutorial-host 本体不拦截点击，需显式放行。 */
+.tutorial-host .overlay-mask {
+  pointer-events: auto;
+}
+
+.tutorial-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.tutorial-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 6, 5, 0.72);
+  pointer-events: auto;
+  opacity: 1;
+  transition: opacity 160ms ease;
+}
+
+/* 放行洞：遮罩本体透明且不拦截，由挡板条负责遮挡与拦截。 */
+.tutorial-mask--pass {
+  background: transparent;
+  pointer-events: none;
+}
+
+.tutorial-blockers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tutorial-blocker {
+  position: absolute;
+  background: rgba(8, 6, 5, 0.72);
+  pointer-events: auto;
+}
+
+.tutorial-holes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tutorial-hole {
+  position: absolute;
+  border: 1px solid var(--gold-soft);
+  border-radius: 12px;
+  box-shadow: 0 0 24px rgba(240, 204, 140, 0.55);
+  transition: left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease;
+}
+
+.tutorial-bubble {
+  position: absolute;
+  max-width: 280px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--panel-soft), var(--panel));
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  pointer-events: auto;
+  animation: tutorial-fade-in 160ms ease;
+}
+
+.tutorial-bubble__text {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.tutorial-bubble__actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.tutorial-bubble .scene-action {
+  min-height: 44px;
+  font-size: 13px;
+  padding: 0 14px;
+}
+
+/* 窄屏（≤860px）改为底部卡片；JS 加类，CSS 定位。 */
+.tutorial-bubble--card {
+  position: fixed;
+  left: 12px !important;
+  right: 12px;
+  bottom: 12px;
+  top: auto !important;
+  transform: none !important;
+  max-width: none;
+}
+
+.tutorial-bubble--center {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) !important;
+}
+
+/* Esc 暂停后悬浮的「继续新手教程」入口。 */
+.tutorial-resume {
+  position: fixed;
+  top: calc(var(--hud-height, 64px) + 12px);
+  right: 12px;
+  z-index: 71;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--gold-soft);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--gold-soft);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tutorial-dialog {
+  width: min(420px, 100%);
+  padding: 24px;
+  gap: 18px;
+}
+
+.tutorial-dialog__title {
+  margin: 0;
+}
+
+.tutorial-dialog__text {
+  margin: 0;
+  color: var(--text-dim, rgba(232, 220, 198, 0.78));
+  line-height: 1.6;
+}
+
+.tutorial-dialog__media {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tutorial-dialog__video-title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-main, #e8dcc6);
+}
+
+.tutorial-dialog__video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: #000;
+  object-fit: cover;
+}
+
+.tutorial-dialog__actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.tutorial-dialog .scene-action {
+  min-height: 44px;
+}
+
+@keyframes tutorial-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

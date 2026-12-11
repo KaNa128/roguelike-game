@@ -17,6 +17,7 @@
 | `chests.json` | 宝箱奖励与开箱表现 |
 | `shop.json` | 商店三栏、商品、价格与刷新规则 |
 | `skills.json` | 技能树节点、前置与消耗 |
+| `tutorial.json` | 新手教程：入口弹窗、固定路线图、步骤脚本与目标/事件引用 |
 | `ui.json` | 文案 / Tooltip / HUD 与弹窗标签 |
 
 > `accessories.json`、`soulforge.json`、`drops.json`、`levels.json` 本期未落地，`ConfigLoader` 不加载；新增前先补本节与 `SCHEMA.md`。
@@ -51,6 +52,8 @@
 - `shop.columns[].refresh.baseCost` / `costStep` 为非负整数；刷新涨价规则由这两项表达，不写公式。
 - `skills[].prerequisiteIds` 必须存在且无环；必须存在且仅存在 1 个无前置的 `root` 节点，`branch` 只能是 `root / purple / cyan / red`。
 - `upgrades.enhancement.categories[].id` 只能是 `normalWeapon / specialWeapon`（药品升级本期不做）。
+- `tutorial.json`：`tutorials` 恰 1 个且 `enabled = true`；`startEventId` 必须存在于 `events.json` 且选项恰 3 个；`battleNodeId` 必须存在于其 `map.nodes`、`type = battle` 且节点 `bossId` 引用存在的敌人；`map` 结构必须与 `MapGenerator` 输出一致（rows/nodes 一一对应、`nextIds` 引用完整、battle 节点带 `enemies` 与 `bossId`）；`steps[].targets` 必须在教程目标白名单内，`textKey` 必须存在于 `ui.json.texts`，`advanceOn.event` 必须在教程事件契约集合内。
+- `bosses[].tutorialOnly` 为可选布尔；`tutorialOnly = true` 的敌人（`tutorial_dummy`）不进随机小兵池（`MapGenerator` / `RunController` 过滤），且血量必须严格低于其它全部小兵，保证教程一次结算可完成。
 - `Validator` 在启动时校验，失败即抛错并输出具体路径。
 
 ## 4. 加成模型与结算顺序

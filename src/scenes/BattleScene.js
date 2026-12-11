@@ -4,6 +4,7 @@
 
 import { BattleView } from '../ui/BattleView.js';
 import { BattlePresenter } from '../ui/bridge/BattlePresenter.js';
+import { TUTORIAL_EVENTS } from '../tutorial/tutorialEvents.js';
 
 export function createBattleScene() {
   let ctx;
@@ -15,6 +16,8 @@ export function createBattleScene() {
   let result = null;
   let runComplete = false;
   let returnButton = null;
+  // 教程 P2：记录上一次回到排布阶段时的回合数，回合增加即代表一次结算完成。
+  let settledTurn = 0;
 
   function setupReturnButton() {
     if (returnButton || !view?.resultRetry) return;
@@ -24,6 +27,13 @@ export function createBattleScene() {
     view.resultRetry = button;
     button.classList.add('hidden');
     button.addEventListener('click', () => {
+      // 教程战斗失败（§5.5）：结束教程会话回首页，可再次从「踏入江湖」学习；不清正式存档。
+      if (result === 'lose' && ctx.tutorial?.isActive?.()) {
+        ctx.tutorial.stop();
+        // §5.5：结束会话后提示可再次从「踏入江湖」继续学习（不清正式存档）。
+        ctx.tutorial.showFailDialog?.();
+        return;
+      }
       // 失败或通关都回首页并清档；仅普通 / Boss 胜利回路线图。
       if (result === 'lose' || runComplete) {
         ctx.abandonRun();
@@ -82,6 +92,7 @@ export function createBattleScene() {
       resultHandled = false;
       result = null;
       runComplete = false;
+      settledTurn = 0;
       view.runComplete = false;
 
       view.overlay.classList.add('hidden');
@@ -92,10 +103,40 @@ export function createBattleScene() {
         module,
         view,
         config: ctx.config,
-        // 回放结束后刷新 HUD，保证排布阶段的道具栏「使用」及时解禁。
-        onSettled: () => ctx.refreshHud?.(),
+        // 回放结束后刷新 HUD，保证排布阶段的道具栏「使用」及时解禁；并转发教程结算事件。
+        onSettled: (snapshot) => {
+          // 先恢复被回放挂起的聚光灯，再上报事件（可能直接推进到收尾弹窗）。
+          ctx.tutorial?.awake?.();
+          ctx.refreshHud?.();
+          if (snapshot && !snapshot.result && snapshot.phase === 'PLAYER_PLANNING') {
+            if (settledTurn && snapshot.turn > settledTurn) {
+              // 结算回放完成、进入下一回合排布阶段：先报结算完成，再报新回合开始。
+              ctx.tutorial?.notify?.(TUTORIAL_EVENTS.BATTLE_SETTLEMENT_COMPLETED, { turn: snapshot.turn });
+              ctx.tutorial?.notify?.(TUTORIAL_EVENTS.BATTLE_TURN_STARTED, { turn: snapshot.turn });
+            }
+            settledTurn = snapshot.turn;
+          }
+          ctx.tutorial?.relayout?.();
+        },
         // 每条事件应用后刷新 HUD，让顶部血量 / 杀气与战斗画面逐帧同步。
-        onEvent: () => ctx.refreshHud?.(),
+        onEvent: (event) => {
+          ctx.refreshHud?.();
+          if (presenter?.playing) {
+            // 结算回放中：聚光灯让位给演出，回放结束由 onSettled 恢复（§5.5）。
+            ctx.tutorial?.suspend?.();
+          } else {
+            ctx.tutorial?.relayout?.();
+          }
+          // 切换指令在结算中真正执行时上报（§8）。
+          if (event?.type === 'switch') {
+            ctx.tutorial?.notify?.(TUTORIAL_EVENTS.BATTLE_SWITCH_RESOLVED, {});
+          }
+        },
+        // 指令入队成功（只读通知）：教程 commandAdded 上报，opType 取入队条目的操作类型。
+        onCommand: (key, command) => ctx.tutorial?.notify?.(TUTORIAL_EVENTS.BATTLE_COMMAND_ADDED, {
+          key,
+          opType: command?.kind ?? command?.opType ?? null,
+        }),
       });
       module.onResult((payload) => handleResult(payload));
 
@@ -112,6 +153,11 @@ export function createBattleScene() {
       if (enemyCount > 1) input.bossIds = Array.from({ length: enemyCount }, () => input.bossId);
       presenter.start(input);
       ctx.refreshHud?.();
+      // 教程 P1：仅上报进入战斗（步骤 11 的推进条件）；战斗内目标标记与步骤演示归 P2。
+      ctx.tutorial?.notify?.(TUTORIAL_EVENTS.BATTLE_ENTERED, {
+        nodeId: params.nodeId ?? null,
+        bossId: params.bossId ?? null,
+      });
     },
 
     // 顶部道具栏：仅排布阶段可点用，立即生效、不占操作队列。

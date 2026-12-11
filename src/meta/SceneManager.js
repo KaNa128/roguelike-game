@@ -4,6 +4,8 @@
 // 生命周期：mount(container, ctx) → init(params) → leave() → destroy()
 // init 允许返回 Promise；转场遮罩会在 init 完成前保持显示。
 
+import { TUTORIAL_EVENTS } from '../tutorial/tutorialEvents.js';
+
 export class SceneManager {
   constructor({
     scenes,
@@ -70,6 +72,8 @@ export class SceneManager {
       // show 时 currentSceneId 还是旧值，这里补一次 HUD 刷新，确保读到新场景快照。
       this.host.refreshHud?.();
       this.emitChange({ from, to: sceneId, params });
+      // 转场完成后上报 scene.entered：教程聚光灯按新场景 DOM 重绘（§8）。
+      this.context?.tutorial?.notify?.(TUTORIAL_EVENTS.SCENE_ENTERED, { sceneId, params });
       return sceneId;
     } finally {
       await this.host.uncover();

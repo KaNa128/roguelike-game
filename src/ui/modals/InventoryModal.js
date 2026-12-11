@@ -170,6 +170,7 @@ export class InventoryModal {
 
     const slots = document.createElement('div');
     slots.className = 'inventory-modal__slots';
+    slots.dataset.tutorialTarget = 'inventory.equipment';
     const byId = new Map(this.snapshot.weapons.map((weapon) => [weapon.id, weapon]));
     for (const slot of SLOTS) {
       const list = this.snapshot.equipment[`${slot.group}Weapons`] ?? [];
@@ -207,6 +208,7 @@ export class InventoryModal {
   buildDetail() {
     const detail = document.createElement('div');
     detail.className = 'inventory-modal__detail';
+    detail.dataset.tutorialTarget = 'inventory.detail';
     const entry = this.entrySelected();
     if (!entry) {
       const empty = document.createElement('p');
@@ -244,16 +246,23 @@ export class InventoryModal {
         detail.appendChild(line);
       }
       // 武器表内展示该武器的连招，与战斗界面左下角出招表保持一致。
-      for (const combo of entry.weapon.combos ?? []) {
-        const line = document.createElement('p');
-        line.className = 'inventory-modal__line';
-        line.textContent = this.t('inventory.comboLine', {
-          name: combo.name,
-          pattern: combo.pattern
-            .map((token) => this.texts[token === 'special' ? 'inventory.attack.special' : 'inventory.attack.normal'])
-            .join(' → '),
-        });
-        detail.appendChild(line);
+      const combos = entry.weapon.combos ?? [];
+      if (combos.length > 0) {
+        const comboWrap = document.createElement('div');
+        comboWrap.className = 'inventory-modal__combos';
+        comboWrap.dataset.tutorialTarget = 'inventory.combo';
+        for (const combo of combos) {
+          const line = document.createElement('p');
+          line.className = 'inventory-modal__line';
+          line.textContent = this.t('inventory.comboLine', {
+            name: combo.name,
+            pattern: combo.pattern
+              .map((token) => this.texts[token === 'special' ? 'inventory.attack.special' : 'inventory.attack.normal'])
+              .join(' → '),
+          });
+          comboWrap.appendChild(line);
+        }
+        detail.appendChild(comboWrap);
       }
       detail.appendChild(this.buildEnhance(entry.weapon));
       return detail;
@@ -346,6 +355,7 @@ export class InventoryModal {
   buildStatsColumn() {
     const column = document.createElement('section');
     column.className = 'inventory-modal__col';
+    column.dataset.tutorialTarget = 'inventory.stats';
 
     const title = document.createElement('h4');
     title.textContent = this.texts['inventory.stats'];

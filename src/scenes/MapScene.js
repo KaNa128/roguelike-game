@@ -16,6 +16,18 @@ export function createMapScene() {
     return snapshot?.nodes.find((node) => node.id === id) ?? null;
   }
 
+  // 教程门控（§11）：教程激活时只放行「当前步骤目标内且允许目标点击」的节点，其余点击忽略。
+  function tutorialBlocksNode(node) {
+    const tutorial = ctx.tutorial;
+    if (!tutorial?.isActive?.()) return false;
+    const step = tutorial.currentStep();
+    if (!step?.allowTargetClick) return true;
+    const names = step.targets ?? [];
+    if (names.includes(`map.node.${node.id}`)) return false;
+    if (names.includes('map.node.start') && node.row === 0) return false;
+    return true;
+  }
+
   function isAvailable(node) {
     const completed = snapshot.completedNodeIds.includes(node.id);
     const isCurrent = snapshot.currentNodeId === node.id;
@@ -73,9 +85,12 @@ export function createMapScene() {
       isAvailable,
       onSelect: handleNode,
     });
+    // 棋盘重建后节点按钮是新元素，教程聚光灯需要重新定位。
+    ctx.tutorial?.relayout?.();
   }
 
   async function handleNode(node) {
+    if (tutorialBlocksNode(node)) return;
     // 离开商店去选择一个新节点时，才丢弃上一家商店的货架与购买记录。
     if (node.id !== snapshot.currentNodeId) ctx.resetShopSession();
 
@@ -92,7 +107,9 @@ export function createMapScene() {
 
     const result = await ctx.openOverlay(node.type, { nodeId: node.id });
     // 商店即使是通过 HUD 切走（result 为 null），也记录为当前节点，便于重新进入。
-    if (result?.completed || node.type === 'shop') {
+    // 教程内事件浮层只要关闭就视为完成：新手可能直接点 X 离开，若不算完成会卡死后续节点门控。
+    const tutorialEventClosed = ctx.tutorial?.isActive?.() && node.type === 'event';
+    if (result?.completed || tutorialEventClosed || node.type === 'shop') {
       ctx.completeNode(node.id);
       render();
     }

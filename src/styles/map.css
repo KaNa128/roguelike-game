@@ -7,8 +7,11 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  min-height: 100vh;
-  padding: 84px 6px 24px;
+  /* 固定为视口高：地图适配一屏，避免整页滚动把节点顶到屏幕外。 */
+  height: 100vh;
+  min-height: 0;
+  padding: 72px 6px 12px;
+  overflow: hidden;
 }
 
 .map-scene__head {
@@ -36,16 +39,20 @@
 }
 
 .map-scene__board {
+  flex: 1 1 auto;
   width: min(1080px, 98vw);
+  min-height: 0;
   margin: 2px 0;
+  display: flex;
 }
 
-/* 新版棋盘：绝对定位节点 + SVG 连线；宽度固定、高度随视口拉长，避免左右大留白。 */
+/* 新版棋盘：绝对定位节点 + SVG 连线；宽高都填满父容器，随视口缩放，避免整页滚动。 */
 .map-board {
   position: relative;
   display: block;
   width: 100%;
-  height: clamp(680px, 100vh, 1200px);
+  height: 100%;
+  min-height: 0;
   margin: 0 auto;
 }
 

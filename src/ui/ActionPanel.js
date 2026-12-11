@@ -20,6 +20,8 @@ export class ActionPanel {
 
     this.root = document.createElement('div');
     this.root.className = 'action-panel';
+    // 教程聚光灯目标名（tutorial.json 战斗段）；只加属性，不影响渲染与交互。
+    this.root.setAttribute('data-tutorial-target', 'battle.panel');
     this.build();
     container.appendChild(this.root);
   }
@@ -54,6 +56,7 @@ export class ActionPanel {
     const comboSection = document.createElement('div');
     comboSection.className = 'panel-section panel-section--combo';
     comboSection.dataset.comboList = '';
+    comboSection.dataset.tutorialTarget = 'battle.combo';
 
     const comboTitle = document.createElement('div');
     comboTitle.className = 'panel-slot__title';
@@ -79,6 +82,9 @@ export class ActionPanel {
 
     this.normalButton = this.createButton('', 'action-button--normal');
     this.specialButton = this.createButton('', 'action-button--special');
+    // 普通武器一对按钮在切换后原地变为另一把武器的键位，同时挂两组教程目标名供聚光灯定位。
+    this.normalButton.setAttribute('data-tutorial-target', 'battle.key.1.1 battle.key.2.1');
+    this.specialButton.setAttribute('data-tutorial-target', 'battle.key.1.2 battle.key.2.2');
     // 键位会随切换变化，悬停时按按钮当前键位取预览。
     attachTooltip(this.normalButton, () => this.attackTip(this.normalButton.dataset.key));
     attachTooltip(this.specialButton, () => this.attackTip(this.specialButton.dataset.key));
@@ -87,6 +93,8 @@ export class ActionPanel {
     weaponRow.className = 'panel-weapon__row';
     this.switchButton = this.createButton(panel.switchKey, 'action-button--switch');
     this.defendButton = this.createButton(panel.defendKey, 'action-button--defend');
+    this.switchButton.setAttribute('data-tutorial-target', 'battle.switch');
+    this.defendButton.setAttribute('data-tutorial-target', 'battle.defend');
     attachTooltip(this.switchButton, () => this.switchTip());
     attachTooltip(this.defendButton, () => this.defendTip());
     weaponRow.append(this.switchButton, this.defendButton);
@@ -108,6 +116,7 @@ export class ActionPanel {
     specialStack.className = 'panel-stack';
     for (const group of panel.specialGroup) {
       const button = this.createButton(group.key, 'action-button--special');
+      button.setAttribute('data-tutorial-target', `battle.key.${group.key}`);
       attachTooltip(button, () => this.attackTip(group.key));
       specialStack.appendChild(button);
     }
@@ -120,6 +129,7 @@ export class ActionPanel {
     itemStack.className = 'panel-stack';
     panel.itemGroup.forEach((group, index) => {
       const button = this.createButton(group.key, 'action-button--item');
+      button.setAttribute('data-tutorial-target', `battle.key.${group.key}`);
       attachTooltip(button, () => this.itemTip(index));
       itemStack.appendChild(button);
     });
@@ -130,10 +140,11 @@ export class ActionPanel {
     utilSection.className = 'panel-section panel-section--util';
     const utilStack = document.createElement('div');
     utilStack.className = 'panel-stack';
-    utilStack.append(
-      this.createButton(panel.undoKey, 'action-button--undo'),
-      this.createButton(panel.submitKey, 'action-button--submit'),
-    );
+    const undoButton = this.createButton(panel.undoKey, 'action-button--undo');
+    const submitButton = this.createButton(panel.submitKey, 'action-button--submit');
+    undoButton.setAttribute('data-tutorial-target', 'battle.undo');
+    submitButton.setAttribute('data-tutorial-target', 'battle.submit');
+    utilStack.append(undoButton, submitButton);
     utilSection.appendChild(utilStack);
 
     this.root.append(comboSection, normalSection, specialSection, itemSection, utilSection);

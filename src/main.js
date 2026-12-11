@@ -20,6 +20,9 @@ import { createChestOverlay } from './scenes/overlays/ChestOverlay.js';
 import { createShopOverlay } from './scenes/overlays/ShopOverlay.js';
 import { createSkillTreeOverlay } from './scenes/overlays/SkillTreeOverlay.js';
 import { createSettingsOverlay } from './scenes/overlays/SettingsOverlay.js';
+import { TutorialManager } from './tutorial/TutorialManager.js';
+import { TUTORIAL_EVENTS } from './tutorial/tutorialEvents.js';
+import { TutorialOverlay } from './ui/tutorial/TutorialOverlay.js';
 
 function showBootError(root, error) {
   root.innerHTML = '';
@@ -62,6 +65,75 @@ async function boot() {
     }
     const shell = new SceneShell({ root, config, transitionMs });
 
+    // 教程组装：状态机（无 DOM）+ 浮层（DOM 层）。tutorial.json 无启用教程时整条链路为 null，行为与旧版一致。
+    let tutorialOverlay = null;
+    const tutorialConfig = (config.tutorial?.tutorials ?? []).find((item) => item.enabled) ?? null;
+    const tutorialManager = tutorialConfig
+      ? new TutorialManager({
+          tutorialConfig,
+          texts,
+          // localStorage 适配器：隐私模式等写入失败只影响进度记忆（§3 教程进度属 UI 偏好）。
+          storage: {
+            getItem: (key) => {
+              try {
+                return localStorage.getItem(key);
+              } catch {
+                return null;
+              }
+            },
+            setItem: (key, value) => {
+              try {
+                localStorage.setItem(key, value);
+              } catch {
+                // 忽略：教程不因存储不可用而中断。
+              }
+            },
+          },
+          onStepChange: (step) => tutorialOverlay?.handleStepChange(step),
+        })
+      : null;
+    tutorialOverlay = tutorialManager
+      ? new TutorialOverlay({
+          host: shell.tutorialHost,
+          manager: tutorialManager,
+          texts,
+          // 步骤声明的 scene 与当前场景不一致时先隐藏，等 scene.entered 再重绘。
+          getScene: () => manager.current(),
+        })
+      : null;
+    const tutorialFacade = tutorialManager
+      ? Object.freeze({
+          isActive: () => tutorialManager.isActive(),
+          notify: (event, payload) => {
+            const advanced = tutorialManager.notify(event, payload);
+            // 事件上报往往伴随场景 / 浮层 DOM 变化，统一重算挖孔与气泡。
+            tutorialOverlay?.relayout();
+            return advanced;
+          },
+          start: () => tutorialManager.start(),
+          resume: () => tutorialManager.resume(),
+          // 断点续播对齐方案（纯步骤表推导），由 HomeScene 交给 ctx.resumeTutorialSession 消费。
+          getResumePlan: () => tutorialManager.getResumePlan(),
+          skip: () => tutorialManager.skip(),
+          // 异常退出（教程战斗失败）：结束会话但保留 in_progress，下次可继续学习（§5.5）。
+          stop: () => tutorialManager.stop(),
+          finish: () => tutorialManager.finish(),
+          getEntryStatus: () => tutorialManager.getEntryStatus(),
+          currentStep: () => tutorialManager.currentStep(),
+          // 场景 / 棋盘重建 DOM 后由接入点调用，重算聚光灯位置。
+          relayout: () => tutorialOverlay?.relayout(),
+          // 结算回放期间隐藏聚光灯，回放结束恢复（§5.5）。
+          suspend: () => tutorialOverlay?.suspend(),
+          awake: () => tutorialOverlay?.awake(),
+          onStepChange: (cb) => tutorialOverlay?.addStepListener(cb),
+          showEntryDialog: (status) => tutorialOverlay?.showEntryDialog(status) ?? Promise.resolve('no'),
+          showDoneDialog: () => tutorialOverlay?.showDoneDialog() ?? Promise.resolve('done'),
+          // 教程战斗失败提示（§5.5）：结束后可再次从「踏入江湖」继续学习。
+          showFailDialog: () => tutorialOverlay?.showFailDialog() ?? Promise.resolve('ok'),
+          reveal: () => tutorialOverlay?.reveal(),
+        })
+      : null;
+
     const overlays = {
       inventory: createInventoryOverlay({ config, texts }),
       event: createEventOverlay({ config, texts }),
@@ -73,8 +145,20 @@ async function boot() {
     const overlayManager = new OverlayManager({
       host: shell.overlayHost,
       overlays,
-      // 浮层关闭后刷新 HUD，保证金币 / 强化次数 / 技能点 / 道具栏立即同步。
-      onClose: () => shell.hud.render(context.getHudSnapshot()),
+      // 浮层关闭后刷新 HUD，保证金币 / 强化次数 / 技能点 / 道具栏立即同步；同时恢复被暂停的教程。
+      onClose: () => {
+        // 背包 / 设置讲解的收尾步骤依靠关闭事件推进（§5.2）；其他浮层关闭时该事件自动忽略。
+        tutorialFacade?.notify(TUTORIAL_EVENTS.INVENTORY_CLOSED, {});
+        tutorialFacade?.notify(TUTORIAL_EVENTS.SETTINGS_CLOSED, {});
+        shell.hud.render(context.getHudSnapshot());
+        tutorialOverlay?.handleOverlayClosed();
+      },
+      // 教程激活且当前步骤不指向该浮层时暂停聚光灯（§2 层级约束）。
+      onOpen: (id) => {
+        if (id === 'inventory') tutorialFacade?.notify(TUTORIAL_EVENTS.INVENTORY_OPENED, {});
+        if (id === 'settings') tutorialFacade?.notify(TUTORIAL_EVENTS.SETTINGS_OPENED, {});
+        tutorialOverlay?.handleOverlayOpened(id);
+      },
     });
 
     const manager = new SceneManager({
@@ -88,6 +172,16 @@ async function boot() {
       transitionMs,
     });
 
+    // 教程会话统一退出出口（P2）：skip 或收尾弹窗触发 finish（步骤变为 null）后，
+    // 还原教程前的正式局快照（不删档）并回到首页；未开过会话（如续播直接完成）不动正式局。
+    tutorialFacade?.onStepChange((step) => {
+      if (step) return;
+      if (!runController.isTutorialSession()) return;
+      runController.endTutorial();
+      shell.refreshHud();
+      manager.navigate('home', {}, { replace: true });
+    });
+
     // 每场战斗使用独立 Rng，避免同一次会话内重复同一套 Boss 意图。
     let battleCount = 0;
     const context = createSceneContext({
@@ -95,6 +189,7 @@ async function boot() {
       runController,
       config,
       overlayManager,
+      tutorial: tutorialFacade,
       // HUD 在战斗内也要随道具栏使用 / 阶段变化刷新。
       refreshHud: () => shell.refreshHud(),
       createBattle: () => {

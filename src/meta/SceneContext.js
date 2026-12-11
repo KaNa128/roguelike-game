@@ -1,12 +1,57 @@
 // 场景能力集合：场景只能通过这里读快照、发跳转、开关浮层。
 // 不持有 DOM；所有 DOM 行为由 main.js 注入的渲染宿主实现。
 
-export function createSceneContext({ manager, runController, config, createBattle, overlayManager, refreshHud }) {
+export function createSceneContext({ manager, runController, config, createBattle, overlayManager, refreshHud, tutorial = null }) {
   const openOverlay = (id, params) => overlayManager.open(id, params);
+
+  const startTutorialSession = () => {
+    const tutorialConfig = (config.tutorial?.tutorials ?? []).find((item) => item.enabled);
+    if (!tutorialConfig) throw new Error('SceneContext: config/tutorial.json 缺少启用的教程');
+    return runController.startTutorial(tutorialConfig.map, {
+      startEventId: tutorialConfig.startEventId,
+    });
+  };
 
   return Object.freeze({
     config,
     texts: config.ui.texts,
+
+    // 教程门面（由 main.js 组装注入）：场景与 UI 只 notify 事件、查询步骤，不 import ui 层。
+    tutorial,
+    startTutorialSession,
+    // 断点续播：重开教程会话后按步骤推导的对齐方案快进局内状态，返回应落到的场景与参数。
+    // 教程会话每次全新重建，若不把起点节点标记完成，续播步骤的目标节点会不可达。
+    resumeTutorialSession: (plan) => {
+      const tutorialConfig = (config.tutorial?.tutorials ?? []).find((item) => item.enabled);
+      if (!tutorialConfig) throw new Error('SceneContext: config/tutorial.json 缺少启用的教程');
+      runController.startTutorial(tutorialConfig.map, {
+        startEventId: tutorialConfig.startEventId,
+      });
+      if (plan?.fastForwardStart) runController.fastForwardTutorialStart();
+      if (plan?.targetScene === 'battle') {
+        return {
+          scene: 'battle',
+          params: runController.getTutorialBattleParams(tutorialConfig.battleNodeId),
+        };
+      }
+      return { scene: 'map', params: {} };
+    },
+    endTutorialSession: () => runController.endTutorial(),
+
+    // HUD「教程」按钮入口：教程进行中恢复聚光灯；已结束 / 未开始则弹询问，选「是」重开教程会话。
+    // 战斗中不打断正式局，直接忽略。
+    openTutorialEntry: async () => {
+      if (!tutorial || manager.current() === 'battle') return;
+      if (tutorial.isActive()) {
+        tutorial.reveal();
+        return;
+      }
+      const choice = await tutorial.showEntryDialog(tutorial.getEntryStatus() ?? 'none');
+      if (choice !== 'yes') return;
+      tutorial.start();
+      startTutorialSession();
+      manager.navigate('map', {});
+    },
 
     navigate: (sceneId, params, options) => manager.navigate(sceneId, params, options),
     back: (params) => manager.back(params),

@@ -237,6 +237,7 @@
 | `id` | string | 是 | 如 `boss_01` |
 | `name` | string | 是 | 显示名 |
 | `role` | `"minion"` \| `"boss"` | 是 | `minion` 进普通战斗节点小兵池；`boss` 进每层 Boss 池 |
+| `tutorialOnly` | boolean | 否 | 为 `true` 时不进随机小兵池（`MapGenerator` / `RunController` 过滤），仅供教程固定图引用；当前仅 `tutorial_dummy` 使用 |
 | `maxHp` | number | 是 | 基础血量（缩放前） |
 | `maxRage` | number | 是 | 杀气上限，不随回合回满 |
 | `maxBlock` | integer | 是 | 敌人格挡值上限，每次格挡动作 +5，超过上限不增加 |
@@ -774,6 +775,7 @@ for each switch 指令 in queue（按 seq 升序）:
 16. `shop.columns[].offers` 非空；`price` / `refresh.baseCost` / `refresh.costStep` 为非负整数；商品 `kind` 必须与栏位匹配（`weapons → weapon`、`items → item`、`enhance → enhance`），`enhance.amount ≥ 1`。
 17. `skills` 有且仅有一个空前置的根节点且 `cost = 0`；`prerequisiteIds` 必须存在、无自引用且无环；`upgrades.enhancement.maxLevel ≥ 1` 且 `categories[].id` 只能是 `normalWeapon / specialWeapon`（药品升级本期不做）。
 18. `scenes.scenes` 非空且 id 唯一、`background` 位于 `assets/backgrounds/`（不限制 id 枚举，运行时只注册 `home / map / battle`）；`ui.texts` 必须是非空对象。
+19. `tutorial.json` 恰好 1 个教程且 `enabled = true`；`steps[].id` 唯一，`scene / placement` 属于枚举，`targets` 全部在教程目标白名单（含 `map.node.<固定图节点id>`、`battle.key.<面板键位>`、`inventory.*` 与 `battle.combo`），`textKey` 存在于 `ui.json.texts`，`advanceOn.event` 属于事件契约集合；`map` 与 `MapGenerator` 输出结构一致（rows/nodes 一一对应、nextIds 引用完整、battle 节点带 `enemies` 与 `bossId`）；`battleNodeId` 指向 `type = battle` 且有 `bossId` 的节点；`startEventId` 存在于 `events.json` 且选项恰 3 个；`bosses.json` 必须含 `tutorial_dummy`（`role = minion`、`tutorialOnly = true`、血量严格低于其它全部小兵）；`tutorialOnly` 为可选布尔，标记的敌人不进随机小兵池。
 
 ## 9. 外层与全局系统契约
 
@@ -836,7 +838,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | `row` | integer | 0 基行号，0 为底部起始行 |
 | `col` | integer | 行内横向序号 |
 | `type` | string | `battle` / `event` / `chest` / `shop` / `boss` |
-| `bossId` | string | 该节点使用的敌人 id：战斗节点为小兵，Boss 节点为每层唯一 Boss |
+| `bossId` | string | 该节点使用的敌人 id：战斗节点为小兵，Boss 节点为每层唯一 Boss；随机地图由 `MapGenerator` 从池中抽取写入，教程固定图（`tutorial.json.map`）直接预置（如 `tutorial_dummy`） |
 | `enemies` | integer | 仅战斗节点：敌人数量，按 `battleEnemies` 权重抽取 |
 | `nextIds` | string[] | 连通的上一行节点 id，顶部 Boss 为 `[]` |
 
@@ -1174,6 +1176,63 @@ for each switch 指令 in queue（按 seq 升序）:
 - 每次场景切换写入 `lastScene`：刷新后 `map` 直接回到路线图，`battle` 重打当前节点（战斗内部状态不落盘），`home` 停留首页。
 - 失败或主动放弃调用 `clear()` 删除存档；商店会话与开箱记录不写入。
 - `saveVersion` 高于客户端支持版本时拒绝读取；`main.js` 捕获后 `console.warn` 并按无存档启动，不覆盖原存档。
+
+### 9.9 `tutorial.json`（新手教程）
+
+```json
+{
+  "schemaVersion": 1,
+  "tutorials": [
+    {
+      "id": "tutorial_v1",
+      "enabled": true,
+      "version": 1,
+      "entry": {
+        "promptOnNewRun": true,
+        "titleKey": "tutorial.entry.title",
+        "yesKey": "tutorial.entry.yes",
+        "noKey": "tutorial.entry.no"
+      },
+      "map": { "floor": 0, "seed": 0, "rows": [["t0_0"]], "nodes": [], "completedNodeIds": [] },
+      "startEventId": "tutorial_intro",
+      "battleNodeId": "t1_0",
+      "steps": []
+    }
+  ]
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `tutorials` | Tutorial[] | 是 | 当前版本恰好 1 个教程，且 `enabled = true` |
+| `tutorials[].id` | string | 是 | 如 `tutorial_v1` |
+| `tutorials[].enabled` | boolean | 是 | 总开关；关闭后「踏入江湖」不弹询问窗 |
+| `tutorials[].version` | integer | 是 | 教程版本；大于本地记录时允许重新触发 |
+| `entry.promptOnNewRun` | boolean | 是 | 点击「踏入江湖」时是否弹窗询问 |
+| `entry.titleKey` / `yesKey` / `noKey` | string | 是 | 入口弹窗文案键，位于 `ui.json.texts` |
+| `map` | MapGraph | 是 | 固定路线图，结构必须与 `MapGenerator` 输出一致（`floor / seed / rows / nodes / completedNodeIds`），不走随机生成 |
+| `map.nodes[].bossId` | string? | 否 | 仅教程固定图使用：指定该战斗节点进入的敌人；随机地图不预置该字段，由 `MapGenerator` 抽取 |
+| `startEventId` | string | 是 | 起点事件节点使用的事件 id，必须存在于 `events.json` 且选项恰 3 个 |
+| `battleNodeId` | string | 是 | 教学战斗节点 id，必须存在于 `map.nodes`、`type = battle` 且配置 `bossId` |
+| `steps` | TutorialStep[] | 是 | 步骤脚本，按数组顺序推进 |
+
+**TutorialStep**
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id` | string | 步骤 id，教程内唯一 |
+| `scene` | `"map"` \| `"battle"` | 该步骤所处场景 |
+| `targets` | string[] | 高亮目标名（可多目标合并挖孔）；收尾步骤可为 `[]`；只允许 §7 白名单：`home.startButton`、`hud.*`、`map.nodeArea`、`map.node.start`、`map.node.<固定图节点id>`、`event.panel / choices / close / leave`、`inventory.panel / list / equipment / detail / combo / stats / close`、`settings.panel / close`、`battle.playerCard / playerBars / playerBuffs / playerSequence / intent / enemyCard / badges / panel`、`battle.key.<面板键位>`、`battle.switch / defend / undo / submit`、`battle.combo` |
+| `textKey` | string | 气泡文案键，必须存在于 `ui.json.texts` |
+| `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"center"` | 气泡相对目标的方位；`center` 用于居中弹窗步骤 |
+| `allowTargetClick` | boolean | 是否只放行目标点击（需要玩家操作的步骤为 `true`） |
+| `advanceOn` | `{ event }` | 推进事件；事件名限于 §8 事件契约：`tutorial.started / next / skip / finished`、`scene.entered`、`event.opened / resolved / closed`、`inventory.opened / closed`、`settings.opened / closed`、`battle.entered / commandAdded / switchResolved / turnStarted / settlementCompleted` |
+
+约束：
+
+- 教程使用临时会话，不写入 `SaveRecord`；进度仅记 `localStorage`（UI 偏好范畴）。
+- 教学敌人 `tutorial_dummy` 标记 `tutorialOnly = true`，不进随机小兵池，血量严格低于其它全部小兵。
+- 教程步骤结构可增删，运行代码不得写死步骤 id；文案全部落 `ui.json`。
 
 ## 10. 版本策略
 

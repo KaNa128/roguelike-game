@@ -1,0 +1,410 @@
+{
+  "schemaVersion": 1,
+  "tutorials": [
+    {
+      "id": "tutorial_v1",
+      "enabled": true,
+      "version": 1,
+      "entry": {
+        "promptOnNewRun": true,
+        "titleKey": "tutorial.entry.title",
+        "yesKey": "tutorial.entry.yes",
+        "noKey": "tutorial.entry.no"
+      },
+      "map": {
+        "floor": 0,
+        "seed": 0,
+        "rows": [["t0_0"], ["t1_0", "t1_1"], ["t2_0"]],
+        "nodes": [
+          { "id": "t0_0", "row": 0, "col": 0, "type": "event", "nextIds": ["t1_0", "t1_1"] },
+          { "id": "t1_0", "row": 1, "col": 0, "type": "battle", "nextIds": ["t2_0"], "enemies": 1, "bossId": "tutorial_dummy" },
+          { "id": "t1_1", "row": 1, "col": 1, "type": "event", "nextIds": ["t2_0"] },
+          { "id": "t2_0", "row": 2, "col": 0, "type": "boss", "nextIds": [] }
+        ],
+        "completedNodeIds": []
+      },
+      "startEventId": "tutorial_intro",
+      "battleNodeId": "t1_0",
+      "steps": [
+        {
+          "id": "map_hud_intro",
+          "scene": "map",
+          "targets": ["hud.root"],
+          "textKey": "tutorial.hud.intro",
+          "placement": "bottom",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "hud_inventory_avatar",
+          "scene": "map",
+          "targets": ["hud.inventory", "hud.avatar"],
+          "textKey": "tutorial.hud.inventoryAvatar",
+          "placement": "bottom",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "inventory_open",
+          "scene": "map",
+          "targets": ["hud.inventory"],
+          "textKey": "tutorial.inventory.open",
+          "placement": "bottom",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "inventory.opened" }
+        },
+        {
+          "id": "inventory_equipment",
+          "scene": "map",
+          "targets": ["inventory.equipment"],
+          "textKey": "tutorial.inventory.equipment",
+          "placement": "right",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "inventory_detail",
+          "scene": "map",
+          "targets": ["inventory.detail"],
+          "textKey": "tutorial.inventory.detail",
+          "placement": "right",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "inventory_combo",
+          "scene": "map",
+          "targets": ["inventory.combo"],
+          "textKey": "tutorial.inventory.combo",
+          "placement": "left",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "inventory_stats",
+          "scene": "map",
+          "targets": ["inventory.stats"],
+          "textKey": "tutorial.inventory.stats",
+          "placement": "left",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "inventory_close",
+          "scene": "map",
+          "targets": ["inventory.close"],
+          "textKey": "tutorial.inventory.close",
+          "placement": "bottom",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "inventory.closed" }
+        },
+        {
+          "id": "hud_hp_rage",
+          "scene": "map",
+          "targets": ["hud.hp", "hud.rage"],
+          "textKey": "tutorial.hud.hpRage",
+          "placement": "bottom",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "hud_gold_enhance",
+          "scene": "map",
+          "targets": ["hud.gold", "hud.enhanceNormal", "hud.enhanceSpecial", "hud.enhanceItem"],
+          "textKey": "tutorial.hud.goldEnhance",
+          "placement": "bottom",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "hud_settings",
+          "scene": "map",
+          "targets": ["hud.settings"],
+          "textKey": "tutorial.hud.settings",
+          "placement": "bottom",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "settings.opened" }
+        },
+        {
+          "id": "settings_panel",
+          "scene": "map",
+          "targets": ["settings.panel"],
+          "textKey": "tutorial.settings.panel",
+          "placement": "center",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "settings_close",
+          "scene": "map",
+          "targets": ["settings.close"],
+          "textKey": "tutorial.settings.close",
+          "placement": "bottom",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "settings.closed" }
+        },
+        {
+          "id": "map_nodes",
+          "scene": "map",
+          "targets": ["map.nodeArea"],
+          "textKey": "tutorial.map.nodes",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "map_start_node",
+          "scene": "map",
+          "targets": ["map.node.start"],
+          "textKey": "tutorial.map.startNode",
+          "placement": "right",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "event.opened" }
+        },
+        {
+          "id": "event_intro",
+          "scene": "map",
+          "targets": ["event.panel"],
+          "textKey": "tutorial.event.intro",
+          "placement": "right",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "event_choices",
+          "scene": "map",
+          "targets": ["event.choices"],
+          "textKey": "tutorial.event.choices",
+          "placement": "right",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "event.resolved" }
+        },
+        {
+          "id": "event_close",
+          "scene": "map",
+          "targets": ["event.close", "event.leave"],
+          "textKey": "tutorial.event.close",
+          "placement": "top",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "event.closed" }
+        },
+        {
+          "id": "map_route_detail",
+          "scene": "map",
+          "targets": ["map.nodeArea"],
+          "textKey": "tutorial.map.routeDetail",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "map_battle_reward",
+          "scene": "map",
+          "targets": ["map.nodeArea"],
+          "textKey": "tutorial.map.battleReward",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "map_node_rewards",
+          "scene": "map",
+          "targets": ["map.nodeArea"],
+          "textKey": "tutorial.map.nodeRewards",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "map_floor_rule",
+          "scene": "map",
+          "targets": ["map.node.t2_0"],
+          "textKey": "tutorial.map.floorRule",
+          "placement": "left",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "map_final_boss",
+          "scene": "map",
+          "targets": ["map.node.t2_0"],
+          "textKey": "tutorial.map.finalBoss",
+          "placement": "left",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "map_battle_node",
+          "scene": "map",
+          "targets": ["map.node.t1_0"],
+          "textKey": "tutorial.map.battleNode",
+          "placement": "right",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "battle.entered" }
+        },
+        {
+          "id": "battle_player_info",
+          "scene": "battle",
+          "targets": ["battle.playerCard"],
+          "textKey": "tutorial.battle.playerInfo",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "battle_player_bars",
+          "scene": "battle",
+          "targets": ["battle.playerBars"],
+          "textKey": "tutorial.battle.playerBars",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "battle_player_buffs",
+          "scene": "battle",
+          "targets": ["battle.playerBuffs"],
+          "textKey": "tutorial.battle.playerBuffs",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "battle_player_queue",
+          "scene": "battle",
+          "targets": ["battle.playerSequence"],
+          "textKey": "tutorial.battle.playerQueue",
+          "placement": "right",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "battle_intent",
+          "scene": "battle",
+          "targets": ["battle.intent"],
+          "textKey": "tutorial.battle.intent",
+          "placement": "bottom",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "battle_enemy_info",
+          "scene": "battle",
+          "targets": ["battle.enemyCard"],
+          "textKey": "tutorial.battle.enemyInfo",
+          "placement": "left",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "battle_badges",
+          "scene": "battle",
+          "targets": ["battle.badges"],
+          "textKey": "tutorial.battle.badges",
+          "placement": "left",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "panel_intro",
+          "scene": "battle",
+          "targets": ["battle.panel"],
+          "textKey": "tutorial.panel.intro",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "panel_weapons",
+          "scene": "battle",
+          "targets": ["battle.key.1.1", "battle.key.1.2", "battle.key.2.1", "battle.key.2.2"],
+          "textKey": "tutorial.panel.weapons",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "battle_combo",
+          "scene": "battle",
+          "targets": ["battle.combo"],
+          "textKey": "tutorial.battle.combo",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "panel_special",
+          "scene": "battle",
+          "targets": ["battle.key.3.1", "battle.key.3.2"],
+          "textKey": "tutorial.panel.special",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "panel_items",
+          "scene": "battle",
+          "targets": ["battle.key.4.1", "battle.key.4.2"],
+          "textKey": "tutorial.panel.items",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "panel_switch",
+          "scene": "battle",
+          "targets": ["battle.switch"],
+          "textKey": "tutorial.panel.switch",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "panel_block",
+          "scene": "battle",
+          "targets": ["battle.defend"],
+          "textKey": "tutorial.panel.block",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "panel_undo_submit",
+          "scene": "battle",
+          "targets": ["battle.undo", "battle.submit"],
+          "textKey": "tutorial.panel.undoSubmit",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "settlement_intro",
+          "scene": "battle",
+          "targets": ["battle.panel"],
+          "textKey": "tutorial.settlement.intro",
+          "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "settlement_try",
+          "scene": "battle",
+          "targets": ["battle.panel"],
+          "textKey": "tutorial.settlement.try",
+          "placement": "top",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "battle.turnStarted" }
+        },
+        {
+          "id": "tutorial_done",
+          "scene": "battle",
+          "targets": [],
+          "textKey": "tutorial.done.title",
+          "placement": "center",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.finished" }
+        }
+      ]
+    }
+  ]
+}

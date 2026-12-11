@@ -31,6 +31,10 @@ export class RunController {
     this.shopSession = null;
     this.shopRng = null;
     this.openedChests = new Set();
+    // 教程会话标记：教程临时局不写 IndexedDB 存档，结束后按快照还原（设计文档 §3）。
+    this.tutorialSession = false;
+    this.tutorialStartEventId = null;
+    this.preTutorialSnapshot = null;
   }
 
   startRun({ seed, floor = 1 } = {}) {
@@ -41,6 +45,9 @@ export class RunController {
       this.seedNonce = (this.seedNonce + 1) >>> 0;
       this.seed = (Date.now() + this.seedNonce) >>> 0;
     }
+    this.tutorialSession = false;
+    this.tutorialStartEventId = null;
+    this.preTutorialSnapshot = null;
     this.floor = Math.max(1, floor);
     this.floorSeed = seedFromString(`${this.seed}:${this.floor}`);
     this.nodeId = null;
@@ -50,6 +57,84 @@ export class RunController {
     this.shopRng = null;
     this.openedChests.clear();
     this.persist();
+    return this.getSnapshot();
+  }
+
+  // 教程会话：初始玩家状态与正常开局一致，但地图直接用固定教程图（不调 MapGenerator），全程不写档。
+  startTutorial(tutorialMap, { startEventId = null } = {}) {
+    if (!Array.isArray(tutorialMap?.nodes) || !Array.isArray(tutorialMap?.rows)) {
+      throw new Error('RunController.startTutorial: 教程地图结构无效');
+    }
+    // 快照教程前的内存局（可能来自已恢复的存档），endTutorial 时还原；IndexedDB 原档全程未动。
+    this.preTutorialSnapshot = this.runState ? this.toSaveRecord() : null;
+    this.tutorialSession = true;
+    this.tutorialStartEventId = startEventId;
+    this.floor = 1;
+    this.floorSeed = seedFromString(`${this.seed}:1`);
+    this.nodeId = null;
+    this.runState = new RunState({ config: this.config });
+    // config 深冻结，教程图必须先深拷贝再交给会话使用。
+    this.map = deepClone(tutorialMap);
+    this.shopSession = null;
+    this.shopRng = null;
+    this.openedChests.clear();
+    this.lastScene = 'map';
+    return this.getSnapshot();
+  }
+
+  isTutorialSession() {
+    return this.tutorialSession;
+  }
+
+  // 断点续播快进：把起点事件节点视为已完成，使下一层战斗节点可达（修复刷新续播后聚光灯目标不可点）。
+  // 起点节点从固定地图「无入边的节点」推导，不写死 id；只做最小状态对齐，不模拟事件选项结算。
+  // completeNode 内部的 persist 已被教程门控拦截，快进不写档。
+  fastForwardTutorialStart() {
+    if (!this.tutorialSession) throw new Error('RunController.fastForwardTutorialStart: 不在教程会话内');
+    const map = this.ensureMap();
+    const referenced = new Set();
+    for (const node of map.nodes) {
+      for (const nextId of node.nextIds) referenced.add(nextId);
+    }
+    const start = map.nodes.find((node) => !referenced.has(node.id));
+    if (!start) throw new Error('RunController.fastForwardTutorialStart: 教程地图缺少起点节点');
+    this.completeNode(start.id);
+    return start.id;
+  }
+
+  // 续播回战斗：跳转参数取教程固定图登记的战斗节点，与 MapScene 点击战斗节点的入参保持一致。
+  getTutorialBattleParams(battleNodeId) {
+    const node = this.findNode(battleNodeId);
+    if (!node || node.type !== 'battle') {
+      throw new Error(`RunController.getTutorialBattleParams: 教程战斗节点 ${battleNodeId} 无效`);
+    }
+    return {
+      nodeId: node.id,
+      nodeType: node.type,
+      bossId: node.bossId,
+      enemies: node.enemies,
+      floor: this.floor,
+    };
+  }
+
+  // 教程退出：丢弃临时局数据并还原教程前的内存态；不触碰 IndexedDB 存档。
+  endTutorial() {
+    const snapshot = this.preTutorialSnapshot;
+    this.tutorialSession = false;
+    this.tutorialStartEventId = null;
+    this.preTutorialSnapshot = null;
+    if (snapshot) {
+      this.restore(snapshot);
+      this.lastScene = 'home';
+      return this.getSnapshot();
+    }
+    this.runState = null;
+    this.map = null;
+    this.nodeId = null;
+    this.lastScene = 'home';
+    this.shopSession = null;
+    this.shopRng = null;
+    this.openedChests.clear();
     return this.getSnapshot();
   }
 
@@ -104,6 +189,8 @@ export class RunController {
 
   // 失败只打日志，不阻塞玩法；IndexedDB 不可用时由 SaveManager 抛错并被这里吞掉。
   persist() {
+    // 教程临时局一律不落盘，保证教程前后原存档不变（§3）。
+    if (this.tutorialSession) return;
     if (!this.saveManager || !this.runState) return;
     Promise.resolve(this.saveManager.save(this.toSaveRecord())).catch((error) => {
       console.error('[存档写入失败]', error);
@@ -111,6 +198,11 @@ export class RunController {
   }
 
   resetRun() {
+    // 教程会话中失败 / 放弃：只丢弃临时局并还原教程前状态，绝不能清除玩家正式存档（§10）。
+    if (this.tutorialSession) {
+      this.endTutorial();
+      return;
+    }
     this.runState = null;
     this.map = null;
     this.nodeId = null;
@@ -178,7 +270,8 @@ export class RunController {
     if (!map.nodes.some((node) => node.type === 'battle' && (!node.bossId || !node.enemies))) {
       return;
     }
-    const minions = this.config.bosses.bosses.filter((boss) => boss.role === 'minion');
+    // 教程专用敌人（tutorialOnly）不进随机池，与 MapGenerator 口径一致。
+    const minions = this.config.bosses.bosses.filter((boss) => boss.role === 'minion' && !boss.tutorialOnly);
     const rng = new Rng(seedFromString(`${map.seed ?? this.floorSeed}:content`));
     for (const node of map.nodes) {
       if (node.type === this.config.map?.bossType && !node.bossId) {
@@ -349,6 +442,8 @@ export class RunController {
   }
 
   advanceFloor() {
+    // 教程会话防御守卫：固定教程图正常流程到不了升层 Boss 节点，教程内一律不升层 / 不判通关。
+    if (this.tutorialSession) return;
     // 最后一层 Boss 完成后不再升层，标记整局通关。
     if (this.floor >= this.getMaxFloor()) {
       if (this.map) this.map.completed = true;
@@ -369,6 +464,11 @@ export class RunController {
       throw new Error(`RunController: config/${collectionKey}.json 没有可用条目`);
     }
     if (collectionKey === 'events') {
+      // 教程会话固定播放 tutorial.json 登记的起点事件，不走章节 / 随机池选择。
+      if (this.tutorialSession && this.tutorialStartEventId) {
+        const tutorialEvent = list.find((entry) => entry.id === this.tutorialStartEventId);
+        if (tutorialEvent) return tutorialEvent;
+      }
       // 层首节点固定播放该层的章节事件；普通事件池永远不包含章节事件。
       if (this.isFloorStartNode(nodeId)) {
         const chapter = list.find(

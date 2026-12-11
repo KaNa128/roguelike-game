@@ -139,6 +139,32 @@
           "effects": [{ "kind": "skillPoint", "value": 2 }]
         }
       ]
+    },
+    {
+      "id": "tutorial_intro",
+      "title": "初入江湖",
+      "image": "assets/events/tutorial_intro.jpg",
+      "description": "山脚空地上，一位老拳师立在木人桩旁。他捋须朝你示意：「后生，先随我走一遍基础，再谈闯荡。」",
+      "choices": [
+        {
+          "id": "observe",
+          "label": "观摩拳脚",
+          "result": "你跟着老拳师打完一趟基础拳，招式轮廓已记了七八分。",
+          "effects": []
+        },
+        {
+          "id": "rest",
+          "label": "稍作调息",
+          "result": "你盘膝调息片刻，气息沉稳，神完气足。",
+          "effects": [{ "kind": "hp", "value": 5 }]
+        },
+        {
+          "id": "ask",
+          "label": "向师父请教",
+          "result": "老拳师道：「杀气每回合回满，切莫一次耗尽。」你颔首记下。",
+          "effects": []
+        }
+      ]
     }
   ]
 }

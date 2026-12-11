@@ -22,34 +22,37 @@ export class HudView {
   build(container) {
     this.root = document.createElement('div');
     this.root.className = 'hud';
+    this.root.dataset.tutorialTarget = 'hud.root';
     this.root.innerHTML = `
-      <button type="button" class="hud__button hud__bag" data-hud-action="inventory"></button>
-      <button type="button" class="hud__avatar" data-hud-action="skills"></button>
+      <button type="button" class="hud__button hud__bag" data-hud-action="inventory" data-tutorial-target="hud.inventory"></button>
+      <button type="button" class="hud__avatar" data-hud-action="skills" data-tutorial-target="hud.avatar"></button>
       <div class="hud__bars">
-        <div class="hud__bar hud__bar--hp">
+        <div class="hud__bar hud__bar--hp" data-tutorial-target="hud.hp">
           <span class="hud__bar-label"></span>
           <span class="hud__bar-track"><span class="hud__bar-fill" data-hud="hp-fill"></span></span>
           <span class="hud__bar-value" data-hud="hp-value"></span>
         </div>
-        <div class="hud__bar hud__bar--rage">
+        <div class="hud__bar hud__bar--rage" data-tutorial-target="hud.rage">
           <span class="hud__bar-label"></span>
           <span class="hud__bar-track"><span class="hud__bar-fill" data-hud="rage-fill"></span></span>
           <span class="hud__bar-value" data-hud="rage-value"></span>
         </div>
       </div>
       <div class="hud__items" data-hud="items"></div>
-      <div class="hud__gold">
+      <div class="hud__gold" data-tutorial-target="hud.gold">
         <span class="hud__gold-label"></span>
         <strong data-hud="gold"></strong>
       </div>
       <div class="hud__enhance" data-hud="enhance"></div>
-      <button type="button" class="hud__button hud__settings" data-hud-action="settings"></button>
+      <button type="button" class="hud__button hud__tutorial" data-hud-action="tutorial"></button>
+      <button type="button" class="hud__button hud__settings" data-hud-action="settings" data-tutorial-target="hud.settings"></button>
     `;
     container.appendChild(this.root);
 
     this.root.querySelector('.hud__bag').textContent = this.texts['hud.inventory'];
     this.root.querySelector('.hud__avatar').textContent = this.texts['player.name'].slice(0, 1);
     this.root.querySelector('.hud__settings').textContent = this.texts['hud.settings'];
+    this.root.querySelector('.hud__tutorial').textContent = this.texts['hud.tutorial'];
     this.root.querySelector('.hud__bar--hp .hud__bar-label').textContent = this.texts['hud.hp'];
     this.root.querySelector('.hud__bar--rage .hud__bar-label').textContent = this.texts['hud.rage'];
     this.root.querySelector('.hud__gold-label').textContent = this.texts['hud.gold'];
@@ -71,14 +74,18 @@ export class HudView {
 
   buildEnhanceChips() {
     const categories = [
-      { key: 'normalWeapon', labelKey: 'hud.enhance.normal' },
-      { key: 'specialWeapon', labelKey: 'hud.enhance.special' },
+      { key: 'normalWeapon', labelKey: 'hud.enhance.normal', target: 'hud.enhanceNormal' },
+      { key: 'specialWeapon', labelKey: 'hud.enhance.special', target: 'hud.enhanceSpecial' },
+      // 药品强化本期未实装：保留入口并标注「后续开放」，教程需指向该控件（设计文档 §5.2 / §12）。
+      { key: 'itemWeapon', labelKey: 'hud.enhance.item', target: 'hud.enhanceItem', pending: true },
     ];
     this.enhanceEl.innerHTML = '';
     this.enhanceValues = new Map();
     for (const category of categories) {
       const chip = document.createElement('span');
       chip.className = `hud__chip hud__chip--${category.key}`;
+      if (category.pending) chip.classList.add('hud__chip--pending');
+      chip.dataset.tutorialTarget = category.target;
       const label = document.createElement('span');
       label.className = 'hud__chip-label';
       label.textContent = this.texts[category.labelKey];
@@ -86,7 +93,11 @@ export class HudView {
       value.className = 'hud__chip-value';
       chip.append(label, value);
       this.enhanceEl.appendChild(chip);
-      this.enhanceValues.set(category.key, value);
+      if (category.pending) {
+        value.textContent = this.texts['hud.enhance.pending'];
+      } else {
+        this.enhanceValues.set(category.key, value);
+      }
     }
   }
 

@@ -2,11 +2,13 @@
 // 浮层内容由 ui/modals 提供，容器只负责开关与意图转发，不计算数值。
 
 export class OverlayManager {
-  constructor({ host, overlays = {}, onClose = null }) {
+  constructor({ host, overlays = {}, onClose = null, onOpen = null }) {
     if (!host) throw new Error('OverlayManager: host 必填');
     this.host = host;
     this.overlays = overlays;
     this.onClose = onClose;
+    // 教程聚光灯需要在浮层内容渲染后决定是否暂停 / 重绘（§2 层级约束）。
+    this.onOpen = onOpen;
     this.context = null;
 
     this.mask = null;
@@ -15,6 +17,8 @@ export class OverlayManager {
     this.resolve = null;
     this.currentId = null;
     this.onKeydown = null;
+    // 浮层实例在会话中改写的关闭结果（如事件已结算后，任意关闭途径都应视为完成）。
+    this.pendingCloseResult = null;
   }
 
   setContext(context) {
@@ -38,10 +42,14 @@ export class OverlayManager {
     // 商店等浮层要求顶部 HUD 不被遮住，遮罩从 HUD 下方开始。
     if (overlay.keepHud) mask.classList.add('overlay-mask--hud-shared');
 
+    // 背包 / 设置需要被教程聚光灯定位，面板与关闭按钮挂统一目标名。
+    const tutorialPrefix = id === 'inventory' || id === 'settings' ? id : null;
+
     const panel = document.createElement('div');
     panel.className = 'overlay-panel';
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
+    if (tutorialPrefix) panel.dataset.tutorialTarget = `${tutorialPrefix}.panel`;
 
     const header = document.createElement('header');
     header.className = 'overlay-header';
@@ -53,6 +61,7 @@ export class OverlayManager {
     closeButton.className = 'overlay-close';
     closeButton.textContent = this.context.texts['overlay.close'];
     closeButton.setAttribute('aria-label', this.context.texts['overlay.close']);
+    if (tutorialPrefix) closeButton.dataset.tutorialTarget = `${tutorialPrefix}.close`;
     closeButton.addEventListener('click', () => this.close(undefined));
     header.append(title, closeButton);
 
@@ -70,13 +79,18 @@ export class OverlayManager {
     this.overlay = overlay;
     this.currentId = id;
 
+    this.pendingCloseResult = null;
+
     const api = {
       close: (value) => this.close(value),
+      // 覆盖后续默认关闭（X / Esc / 点遮罩传 undefined）的返回值，避免浮层内容自己拦截关闭途径。
+      setCloseResult: (value) => { this.pendingCloseResult = value; },
       ctx: this.context,
       config: this.context.config,
       texts: this.context.texts,
     };
     this.instance = overlay.render(body, params, api) ?? null;
+    this.onOpen?.(id);
 
     this.onKeydown = (event) => {
       if (event.key !== 'Escape') return;
@@ -92,7 +106,9 @@ export class OverlayManager {
   close(result) {
     if (!this.currentId) return;
     const overlay = this.overlay;
-    const finalResult = result === undefined ? overlay.defaultCloseResult ?? null : result;
+    const finalResult = result === undefined
+      ? this.pendingCloseResult ?? overlay.defaultCloseResult ?? null
+      : result;
     this.teardown(finalResult);
   }
 

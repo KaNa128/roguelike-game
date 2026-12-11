@@ -9,6 +9,35 @@ export function createHomeScene() {
     page = document.createElement('section');
     page.className = 'home-scene';
 
+    // 教程入口询问需要 await 弹窗结果，故抽成独立函数。
+    async function promptTutorial(tutorial, status) {
+      const choice = await tutorial.showEntryDialog(status);
+      if (choice !== 'yes') {
+        // 明确拒绝（点「否」/ 关闭弹窗）记录为 skipped，避免每次新开局重复询问（§5.1）。
+        tutorial.skip();
+        ctx.startRun();
+        ctx.navigate('map', {});
+        return;
+      }
+      // in_progress 记录走断点恢复，否则从第一步开始（§5.1）。
+      if (status === 'in_progress') {
+        tutorial.resume();
+        const plan = tutorial.getResumePlan();
+        // 续播记录停在收尾步骤：视为教程已结束，不进入教程会话，留在首页。
+        if (plan?.finished) {
+          tutorial.finish();
+          return;
+        }
+        // 按步骤进度对齐局内状态（起点节点快进），battle 段续播直接回战斗。
+        const target = ctx.resumeTutorialSession(plan);
+        ctx.navigate(target.scene, target.params);
+        return;
+      }
+      tutorial.start();
+      ctx.startTutorialSession();
+      ctx.navigate('map', {});
+    }
+
     const hero = document.createElement('div');
     hero.className = 'home-scene__hero';
     const title = document.createElement('h1');
@@ -29,7 +58,16 @@ export function createHomeScene() {
     start.type = 'button';
     start.className = 'scene-action scene-action--primary';
     start.textContent = ctx.texts['scene.home.start'];
+    start.dataset.tutorialTarget = 'home.startButton';
     start.addEventListener('click', () => {
+      const tutorial = ctx.tutorial;
+      const entry = ctx.config.tutorial?.tutorials?.find((item) => item.enabled)?.entry;
+      const status = tutorial?.getEntryStatus?.() ?? 'none';
+      // 教程启用且未定稿（done / skipped）时先询问；选「否」保持原本的新开局流程。
+      if (tutorial && entry?.promptOnNewRun && status !== 'done' && status !== 'skipped') {
+        promptTutorial(tutorial, status);
+        return;
+      }
       ctx.startRun();
       ctx.navigate('map', {});
     });

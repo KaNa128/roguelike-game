@@ -24,7 +24,7 @@ const EVENT_DURATION = {
 };
 
 export class BattlePresenter {
-  constructor({ module, view, config, scheduler = new Scheduler(), onSettled = null, onEvent = null }) {
+  constructor({ module, view, config, scheduler = new Scheduler(), onSettled = null, onEvent = null, onCommand = null }) {
     this.module = module;
     this.view = view;
     this.config = config;
@@ -33,6 +33,8 @@ export class BattlePresenter {
     this.onSettled = onSettled;
     // 单条事件应用回调：HUD 按战斗画面逐帧同步血量 / 杀气。
     this.onEvent = onEvent;
+    // 指令入队成功回调（只读通知）：外层用于教程事件上报，不参与结算。
+    this.onCommand = onCommand;
     this.pending = [];
     this.playing = false;
     this.unsubscribe = null;
@@ -130,7 +132,10 @@ export class BattlePresenter {
 
     const result = this.module.enqueue(key);
     if (result.ok) {
-      this.view.render(this.module.getSnapshot());
+      const snapshot = this.module.getSnapshot();
+      this.view.render(snapshot);
+      // 只读通知：把刚入队的指令尾部条目交回外层（教程 commandAdded 上报）。
+      this.onCommand?.(key, snapshot.queue?.[snapshot.queue.length - 1] ?? null);
     }
   }
 

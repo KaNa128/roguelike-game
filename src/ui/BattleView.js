@@ -111,25 +111,25 @@ export class BattleView {
               <img class="portrait__fx" alt="" aria-hidden="true" />
               <span class="portrait__fallback">侠</span>
             </div>
-            <div class="fighter__panel">
+            <div class="fighter__panel" data-tutorial-target="battle.playerCard">
               <div class="fighter__head">
                 <span class="fighter__name"></span>
                 <span class="badge badge--break hidden" data-player-break></span>
                 <span class="badge badge--block hidden" data-player-block></span>
               </div>
-              <div class="fighter__bars" data-player-bars></div>
-              <div class="fighter__buffs" data-player-buffs></div>
-              <div class="fighter__sequence" data-player-sequence></div>
+              <div class="fighter__bars" data-player-bars data-tutorial-target="battle.playerBars"></div>
+              <div class="fighter__buffs" data-player-buffs data-tutorial-target="battle.playerBuffs"></div>
+              <div class="fighter__sequence" data-player-sequence data-tutorial-target="battle.playerSequence"></div>
             </div>
           </section>
           <section class="fighter fighter--boss" data-side="boss" data-slot="0">
-            <div class="fighter__intent" data-boss-sequence></div>
+            <div class="fighter__intent" data-boss-sequence data-tutorial-target="battle.intent"></div>
             <div class="portrait portrait--boss">
               <img class="portrait__img" alt="" />
               <span class="portrait__fallback">敌</span>
             </div>
-            <div class="fighter__panel">
-              <div class="fighter__head">
+            <div class="fighter__panel" data-tutorial-target="battle.enemyCard">
+              <div class="fighter__head" data-tutorial-target="battle.badges">
                 <span class="fighter__name"></span>
                 <span class="badge badge--target hidden" data-boss-target></span>
                 <span class="badge badge--break hidden" data-boss-break></span>

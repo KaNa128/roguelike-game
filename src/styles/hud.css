@@ -269,6 +269,17 @@
   border-color: rgba(99, 194, 178, 0.42);
 }
 
+/* 药品强化本期未实装：虚线弱化，保留教程可指向的入口。 */
+.hud__chip--pending {
+  border-style: dashed;
+  opacity: 0.72;
+}
+
+.hud__chip--pending .hud__chip-value {
+  font-size: 11px;
+  font-weight: 400;
+}
+
 /* 战斗界面自身有标题栏，补出 HUD 高度避免遮挡。 */
 .scene-shell[data-scene="battle"] .battle-shell {
   padding-top: 96px;

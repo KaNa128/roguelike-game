@@ -18,7 +18,8 @@ export function generateMap({ floor, seed, config, bossId = null }) {
 
   const rng = new Rng(seed);
   const totalRows = mapConfig.rows;
-  const minions = (config.bosses?.bosses ?? []).filter((boss) => boss.role === 'minion');
+  // 教程专用敌人（tutorialOnly）不进随机池，避免正式局误抽到木人桩。
+  const minions = (config.bosses?.bosses ?? []).filter((boss) => boss.role === 'minion' && !boss.tutorialOnly);
   const rows = [];
   const nodes = [];
 

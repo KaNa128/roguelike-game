@@ -21,6 +21,40 @@ const SHOP_COLUMN_KINDS = {
   weapons: ['weapon'],
   items: ['item', 'enhance', 'skillPoint', 'upgradeSkill', 'respec', 'maxRage', 'refreshVoucher'],
 };
+// 教程目标白名单（设计文档 §7）：精确名；map.node.<nodeId> 与 battle.key.<键位> 按规则动态放行。
+const TUTORIAL_TARGET_NAMES = [
+  'home.startButton',
+  'hud.root', 'hud.inventory', 'hud.avatar', 'hud.hp', 'hud.rage', 'hud.gold',
+  'hud.enhanceNormal', 'hud.enhanceSpecial', 'hud.enhanceItem', 'hud.settings',
+  'map.nodeArea', 'event.panel', 'event.choices', 'event.close', 'event.leave',
+  'inventory.panel', 'inventory.list', 'inventory.equipment', 'inventory.detail',
+  'inventory.combo', 'inventory.stats', 'inventory.close',
+  'settings.panel', 'settings.close',
+  'battle.playerCard', 'battle.playerBars', 'battle.playerBuffs', 'battle.playerSequence',
+  'battle.intent', 'battle.enemyCard', 'battle.badges', 'battle.panel',
+  'battle.switch', 'battle.defend', 'battle.undo', 'battle.submit', 'battle.combo',
+];
+const TUTORIAL_PANEL_KEYS = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2'];
+const TUTORIAL_SCENES = ['map', 'battle'];
+const TUTORIAL_PLACEMENTS = ['top', 'bottom', 'left', 'right', 'center'];
+// 教程推进可用的事件名集合（设计文档 §8 事件契约）。
+const TUTORIAL_EVENTS = [
+  'tutorial.started', 'tutorial.next', 'tutorial.skip', 'scene.entered',
+  'event.opened', 'event.resolved', 'event.closed',
+  'inventory.opened', 'inventory.closed',
+  'settings.opened', 'settings.closed',
+  'battle.entered', 'battle.commandAdded', 'battle.switchResolved',
+  'battle.turnStarted', 'battle.settlementCompleted', 'tutorial.finished',
+];
+
+// 判定教程目标名是否合法：白名单精确名 + map.node.start / map.node.<固定图节点id> / battle.key.<面板键位>。
+function isTutorialTargetAllowed(target, nodeIds) {
+  if (TUTORIAL_TARGET_NAMES.includes(target)) return true;
+  if (target === 'map.node.start') return true;
+  if (target.startsWith('map.node.')) return nodeIds.has(target.slice('map.node.'.length));
+  if (target.startsWith('battle.key.')) return TUTORIAL_PANEL_KEYS.includes(target.slice('battle.key.'.length));
+  return false;
+}
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -90,6 +124,7 @@ class ConfigValidator {
     this.validateSkills();
     this.validateScenes();
     this.validateUi();
+    this.validateTutorial();
     this.validateBattleConfig();
 
     if (this.errors.length > 0) {
@@ -301,6 +336,9 @@ class ConfigValidator {
 
       this.check(isNonEmptyString(boss.name), `${path}.name`, '必填非空字符串');
       this.check(['minion', 'boss'].includes(boss.role), `${path}.role`, '必须是 minion / boss');
+      if (boss.tutorialOnly !== undefined) {
+        this.check(typeof boss.tutorialOnly === 'boolean', `${path}.tutorialOnly`, '必须是布尔值');
+      }
       this.check(isNumber(boss.maxHp) && boss.maxHp > 0, `${path}.maxHp`, '必须是正数');
       this.check(isNumber(boss.maxRage) && boss.maxRage > 0, `${path}.maxRage`, '必须是正数');
       this.check(isNumber(boss.maxBlock) && boss.maxBlock >= 0, `${path}.maxBlock`, '必须 ≥ 0 的数字');
@@ -523,6 +561,189 @@ class ConfigValidator {
     if (isPlainObject(root.texts)) {
       this.check(Object.keys(root.texts).length > 0, 'ui.json.texts', '不能为空');
     }
+  }
+
+  // 新手教程契约：入口、固定 MapGraph、步骤脚本与跨文件引用（tutorial_dummy / tutorial_intro）。
+  validateTutorial() {
+    const root = this.config.tutorial;
+    if (!this.validateFile(root, 'tutorial.json')) return;
+    if (!this.check(
+      Array.isArray(root.tutorials) && root.tutorials.length === 1,
+      'tutorial.json.tutorials',
+      '必须恰好包含 1 个教程',
+    )) return;
+
+    const tutorial = root.tutorials[0];
+    const path = 'tutorial.json.tutorials[0]';
+    if (!isPlainObject(tutorial)) {
+      this.fail(path, '必须是对象');
+      return;
+    }
+    this.check(isNonEmptyString(tutorial.id), `${path}.id`, '必填非空字符串');
+    this.check(tutorial.enabled === true, `${path}.enabled`, '当前版本教程必须启用');
+    this.check(isInteger(tutorial.version) && tutorial.version >= 1, `${path}.version`, '必须是 ≥ 1 的整数');
+
+    if (this.check(isPlainObject(tutorial.entry), `${path}.entry`, '必须是对象')) {
+      this.check(typeof tutorial.entry.promptOnNewRun === 'boolean', `${path}.entry.promptOnNewRun`, '必须是布尔值');
+      ['titleKey', 'yesKey', 'noKey'].forEach((key) => {
+        this.check(isNonEmptyString(tutorial.entry[key]), `${path}.entry.${key}`, '必填非空字符串');
+      });
+    }
+
+    const nodeIds = this.validateTutorialMap(tutorial, path);
+
+    if (this.check(isNonEmptyString(tutorial.startEventId), `${path}.startEventId`, '必填非空字符串')) {
+      const events = this.config.events?.events ?? [];
+      const startEvent = events.find((event) => isPlainObject(event) && event.id === tutorial.startEventId);
+      if (this.check(Boolean(startEvent), `${path}.startEventId`, `引用了不存在的事件：${tutorial.startEventId}`)) {
+        this.check(
+          Array.isArray(startEvent.choices) && startEvent.choices.length === 3,
+          `${path}.startEventId`,
+          '教程起点事件的选项必须恰好 3 个',
+        );
+      }
+    }
+
+    if (this.check(isNonEmptyString(tutorial.battleNodeId), `${path}.battleNodeId`, '必填非空字符串')) {
+      const battleNode = (tutorial.map?.nodes ?? []).find((node) => isPlainObject(node) && node.id === tutorial.battleNodeId);
+      if (this.check(Boolean(battleNode), `${path}.battleNodeId`, `引用了不存在的节点：${tutorial.battleNodeId}`)) {
+        this.check(battleNode.type === 'battle', `${path}.battleNodeId`, '必须指向 type=battle 的节点');
+        this.check(isNonEmptyString(battleNode.bossId), `${path}.battleNodeId`, '教学战斗节点必须配置 bossId');
+      }
+    }
+
+    // 教学敌人：必须存在、不进随机池，且血量严格低于其它全部小兵，保证一次结算即可完成教学。
+    const dummy = (this.config.bosses?.bosses ?? []).find((boss) => isPlainObject(boss) && boss.id === 'tutorial_dummy');
+    if (this.check(Boolean(dummy), 'bosses.json.bosses', '缺少 tutorial_dummy（教学战斗敌人）')) {
+      this.check(dummy.role === 'minion', 'bosses.json.tutorial_dummy.role', '必须是 minion');
+      this.check(dummy.tutorialOnly === true, 'bosses.json.tutorial_dummy.tutorialOnly', '必须为 true');
+      const otherMinionHp = (this.config.bosses.bosses ?? [])
+        .filter((boss) => isPlainObject(boss) && boss.role === 'minion' && boss.id !== 'tutorial_dummy')
+        .map((boss) => boss.maxHp)
+        .filter(isNumber);
+      if (otherMinionHp.length > 0 && isNumber(dummy.maxHp)) {
+        this.check(
+          dummy.maxHp < Math.min(...otherMinionHp),
+          'bosses.json.tutorial_dummy.maxHp',
+          '必须严格低于其它全部小兵的血量',
+        );
+      }
+    }
+
+    if (!this.check(Array.isArray(tutorial.steps) && tutorial.steps.length > 0, `${path}.steps`, '必须是非空数组')) return;
+
+    const texts = this.config.ui?.texts ?? {};
+    const stepIds = new Set();
+    tutorial.steps.forEach((step, index) => {
+      const stepPath = `${path}.steps[${index}]`;
+      if (!isPlainObject(step)) {
+        this.fail(stepPath, '必须是对象');
+        return;
+      }
+      if (!this.check(isNonEmptyString(step.id), `${stepPath}.id`, '必填非空字符串')) return;
+      if (stepIds.has(step.id)) this.fail(`${stepPath}.id`, `步骤 id 重复：${step.id}`);
+      stepIds.add(step.id);
+
+      this.check(TUTORIAL_SCENES.includes(step.scene), `${stepPath}.scene`, `必须是 ${TUTORIAL_SCENES.join(' / ')}`);
+      this.check(TUTORIAL_PLACEMENTS.includes(step.placement), `${stepPath}.placement`, `必须是 ${TUTORIAL_PLACEMENTS.join(' / ')}`);
+      this.check(typeof step.allowTargetClick === 'boolean', `${stepPath}.allowTargetClick`, '必须是布尔值');
+      if (isNonEmptyString(step.textKey)) {
+        if (!Object.prototype.hasOwnProperty.call(texts, step.textKey)) {
+          this.fail(`${stepPath}.textKey`, `引用了不存在的文案键：${step.textKey}`);
+        }
+      } else {
+        this.fail(`${stepPath}.textKey`, '必填非空字符串');
+      }
+
+      if (this.check(Array.isArray(step.targets), `${stepPath}.targets`, '必须是数组')) {
+        step.targets.forEach((target, targetIndex) => {
+          const targetPath = `${stepPath}.targets[${targetIndex}]`;
+          if (!this.check(isNonEmptyString(target), targetPath, '必须是非空字符串')) return;
+          if (!isTutorialTargetAllowed(target, nodeIds)) {
+            this.fail(targetPath, `不在教程目标白名单内：${target}`);
+          }
+        });
+      }
+
+      if (this.check(isPlainObject(step.advanceOn), `${stepPath}.advanceOn`, '必须是对象')) {
+        this.check(
+          TUTORIAL_EVENTS.includes(step.advanceOn.event),
+          `${stepPath}.advanceOn.event`,
+          `必须是事件契约中的事件名，实际为 ${step.advanceOn.event}`,
+        );
+      }
+    });
+  }
+
+  // 校验教程固定 MapGraph 与 MapGenerator 输出结构一致，返回节点 id 集合供 targets 校验。
+  validateTutorialMap(tutorial, path) {
+    const map = tutorial.map;
+    if (!this.check(isPlainObject(map), `${path}.map`, '必须是对象')) return new Set();
+    this.check(isInteger(map.floor), `${path}.map.floor`, '必须是整数');
+    this.check(isInteger(map.seed), `${path}.map.seed`, '必须是整数');
+    const rowsOk = this.check(Array.isArray(map.rows) && map.rows.length > 0, `${path}.map.rows`, '必须是非空数组');
+    const nodesOk = this.check(Array.isArray(map.nodes) && map.nodes.length > 0, `${path}.map.nodes`, '必须是非空数组');
+    if (!rowsOk || !nodesOk) return new Set();
+
+    const nodeIds = new Set();
+    map.nodes.forEach((node, index) => {
+      const nodePath = `${path}.map.nodes[${index}]`;
+      if (!isPlainObject(node)) {
+        this.fail(nodePath, '必须是对象');
+        return;
+      }
+      if (isNonEmptyString(node.id)) {
+        if (nodeIds.has(node.id)) this.fail(`${nodePath}.id`, `节点 id 重复：${node.id}`);
+        nodeIds.add(node.id);
+      } else {
+        this.fail(`${nodePath}.id`, '必填非空字符串');
+      }
+      this.check(isInteger(node.row) && node.row >= 0, `${nodePath}.row`, '必须是 ≥ 0 的整数');
+      this.check(isInteger(node.col) && node.col >= 0, `${nodePath}.col`, '必须是 ≥ 0 的整数');
+      this.check(MAP_NODE_TYPES.includes(node.type), `${nodePath}.type`, `必须是 ${MAP_NODE_TYPES.join(' / ')}`);
+
+      if (this.check(Array.isArray(node.nextIds), `${nodePath}.nextIds`, '必须是数组')) {
+        node.nextIds.forEach((nextId, nextIndex) => {
+          const nextPath = `${nodePath}.nextIds[${nextIndex}]`;
+          if (!this.check(isNonEmptyString(nextId), nextPath, '必须是非空字符串')) return;
+          if (!nodeIds.has(nextId) && !map.nodes.some((item) => isPlainObject(item) && item.id === nextId)) {
+            this.fail(nextPath, `引用了不存在的节点：${nextId}`);
+          }
+        });
+      }
+
+      if (node.type === 'battle') {
+        this.check(isInteger(node.enemies) && node.enemies >= 1, `${nodePath}.enemies`, '战斗节点必须配置 ≥ 1 的整数 enemies');
+        if (this.check(isNonEmptyString(node.bossId), `${nodePath}.bossId`, '战斗节点必须配置 bossId')) {
+          if (!this.bossesById.has(node.bossId)) {
+            this.fail(`${nodePath}.bossId`, `引用了不存在的敌人：${node.bossId}`);
+          }
+        }
+      }
+    });
+
+    // rows 与 nodes 必须一一对应：每个 id 存在且 row/col 与网格位置一致，节点不重不漏。
+    map.rows.forEach((rowIds, rowIndex) => {
+      const rowPath = `${path}.map.rows[${rowIndex}]`;
+      if (!this.check(Array.isArray(rowIds) && rowIds.length > 0, rowPath, '必须是非空数组')) return;
+      rowIds.forEach((nodeId, colIndex) => {
+        const node = map.nodes.find((item) => isPlainObject(item) && item.id === nodeId);
+        if (!this.check(Boolean(node), `${rowPath}[${colIndex}]`, `引用了不存在的节点：${nodeId}`)) return;
+        this.check(
+          node.row === rowIndex && node.col === colIndex,
+          `${rowPath}[${colIndex}]`,
+          `与节点 row/col（${node.row}, ${node.col}）不一致`,
+        );
+      });
+    });
+    const flatIds = map.rows.filter(Array.isArray).flat();
+    this.check(
+      flatIds.length === nodeIds.size,
+      `${path}.map.rows`,
+      'rows 必须恰好包含全部节点一次',
+    );
+
+    return nodeIds;
   }
 
   validateEffect(effect, path) {

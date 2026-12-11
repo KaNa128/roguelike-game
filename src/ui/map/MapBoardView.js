@@ -34,6 +34,8 @@ export class MapBoardView {
   render(container, snapshot, { isAvailable, onSelect }) {
     container.innerHTML = '';
     container.classList.add('map-board');
+    // 教程高亮：整个棋盘区域为一个目标（步骤 6 map_nodes）。
+    container.dataset.tutorialTarget = 'map.nodeArea';
 
     const rowCount =
       snapshot.nodes.reduce((max, node) => Math.max(max, node.row), 0) + 1;
@@ -217,6 +219,10 @@ export class MapBoardView {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `map-node map-node--${node.type} map-node--${shape}`;
+    // 教程目标：每节点挂 map.node.<id>；底部行（起点）追加 map.node.start，供步骤 7 高亮。
+    button.dataset.tutorialTarget = node.row === 0
+      ? `map.node.${node.id} map.node.start`
+      : `map.node.${node.id}`;
     button.style.left = `${coord.xPct}%`;
     button.style.top = `${coord.yPct}%`;
     button.classList.toggle('is-available', available && !completed);

@@ -18,6 +18,7 @@ const CONFIG_FILES = {
   shop: 'shop.json',
   skills: 'skills.json',
   upgrades: 'upgrades.json',
+  tutorial: 'tutorial.json',
 };
 
 const CONFIG_BASE_URL = new URL('../../config/', import.meta.url);

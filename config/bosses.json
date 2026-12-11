@@ -468,6 +468,50 @@
         "damagePerFloor": 0.14,
         "ragePerFloor": 0
       }
+    },
+    {
+      "id": "tutorial_dummy",
+      "name": "木人桩",
+      "role": "minion",
+      "tutorialOnly": true,
+      "maxHp": 80,
+      "maxRage": 30,
+      "maxBlock": 0,
+      "art": {
+        "idle": "assets/敌人/GIF/小兵/小兵 刀/待机.gif",
+        "attack": "assets/敌人/GIF/小兵/小兵 刀/攻击.gif",
+        "hurt": "assets/敌人/GIF/小兵/小兵 刀/受击.gif",
+        "break": "assets/敌人/GIF/小兵/小兵 刀/破防.gif"
+      },
+      "phases": [
+        {
+          "id": "phase_1",
+          "hpRange": { "min": 0, "max": 80 },
+          "opsPerTurn": { "min": 1, "max": 2 },
+          "actionWeights": [
+            { "actionId": "dummy_slash", "weight": 100 }
+          ],
+          "comboIds": []
+        }
+      ],
+      "actions": [
+        {
+          "id": "dummy_slash",
+          "name": "斩击",
+          "opType": "normal",
+          "damage": 2,
+          "playerRageCut": 1,
+          "effects": [],
+          "anim": "attack",
+          "animDurationMs": 600,
+          "hitAtMs": 300
+        }
+      ],
+      "scaling": {
+        "hpPerFloor": 0.15,
+        "damagePerFloor": 0.1,
+        "ragePerFloor": 0
+      }
     }
   ]
 }

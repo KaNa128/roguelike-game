@@ -33,6 +33,8 @@ export class SceneShell {
         <div class="scene-bg__veil"></div>
         <div class="scene-hud" data-scene-hud></div>
         <div class="scene-layer-host" data-scene-layer-host></div>
+        <!-- 教程聚光灯容器：排在 overlay-host 之前，层级由 tutorial.css 的 z-index 抬高 -->
+        <div class="tutorial-host" data-tutorial-host></div>
         <div class="overlay-host" data-overlay-host></div>
         <div class="scene-transition hidden" data-scene-transition aria-hidden="true">
           <div class="scene-transition__inner">
@@ -47,6 +49,7 @@ export class SceneShell {
     this.shell.style.setProperty('--scene-transition-ms', `${this.transitionMs}ms`);
     this.bg = this.root.querySelector('[data-scene-bg]');
     this.layerHost = this.root.querySelector('[data-scene-layer-host]');
+    this.tutorialHost = this.root.querySelector('[data-tutorial-host]');
     this.overlayHost = this.root.querySelector('[data-overlay-host]');
     this.transition = this.root.querySelector('[data-scene-transition]');
     this.transitionText = this.root.querySelector('[data-scene-transition-text]');
@@ -69,6 +72,11 @@ export class SceneShell {
           this.context?.discardItemBarSlot?.(detail);
           this.refreshHud();
           this.context?.refreshOverlay?.();
+          return;
+        }
+        if (action === 'tutorial') {
+          // HUD 教程按钮：随时重看 / 重玩新手教程（教程结束后仍可用）。
+          this.context?.openTutorialEntry?.();
           return;
         }
         this.context?.openOverlay?.(action);
