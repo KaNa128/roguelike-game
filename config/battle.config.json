@@ -28,8 +28,7 @@
     }
   },
   "switch": {
-    "cooldownOps": 2,
-    "cooldownAcrossTurns": true
+    "cooldownTurns": 2
   },
   "queue": {
     "structure": "lifo",
@@ -42,6 +41,10 @@
   },
   "itemBar": {
     "slotCount": 3
+  },
+  "rewards": {
+    "minionGoldPerEnemy": 30,
+    "bossGoldByFloor": { "1": 150, "2": 250, "3": 350 }
   },
   "combo": {
     "checkAt": "preSettlement"

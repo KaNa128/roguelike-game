@@ -158,6 +158,21 @@ export class ActionPanel {
     button.textContent = text;
   }
 
+  // 药品按钮：图标在文字前；图标缺失或加载失败时只留文字，保持原有表现。
+  setItemButtonContent(button, item, text) {
+    button.textContent = '';
+    if (!item?.icon) {
+      button.textContent = text;
+      return;
+    }
+    const icon = document.createElement('img');
+    icon.className = 'action-button__icon';
+    icon.src = item.icon;
+    icon.alt = item.name ?? '';
+    icon.addEventListener('error', () => icon.remove());
+    button.append(icon, text);
+  }
+
   // 左下角出招表：展示当前武器可用的连招与加成，按钮化零散拼接由引擎快照提供。
   renderCombos(combos) {
     if (!this.comboListEl) return;
@@ -169,8 +184,13 @@ export class ActionPanel {
 
       const pattern = document.createElement('span');
       pattern.className = 'panel-combo__pattern';
+      // 配置了 patternWeapons 的位置直接显示武器名（巨斧 / 弓箭），其余按普攻 / 特殊显示。
       pattern.textContent = combo.pattern
-        .map((token) => this.texts[token === 'special' ? 'icon.attack.special' : 'icon.attack.normal'])
+        .map((token, index) => {
+          const weaponId = combo.patternWeapons?.[index] ?? null;
+          if (weaponId) return this.weaponMap.get(weaponId)?.name ?? weaponId;
+          return this.texts[token === 'special' ? 'icon.attack.special' : 'icon.attack.normal'];
+        })
         .join(' → ');
 
       const name = document.createElement('span');
@@ -312,7 +332,7 @@ export class ActionPanel {
       const item = this.itemMap.get(itemId);
       const runtime = snapshot.items.find((entry) => entry.id === itemId);
       const remaining = runtime?.remaining ?? 0;
-      this.setButtonLabel(button, `${item?.name ?? itemId} (${remaining})`);
+      this.setItemButtonContent(button, item, `${item?.name ?? itemId} (${remaining})`);
     });
 
     if (this.switchButton) {

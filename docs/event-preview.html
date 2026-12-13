@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>奇遇事件预览</title>
+<style>
+  body { background: #17120E; color: #E8DEC8; font-family: "Microsoft YaHei", sans-serif; padding: 24px; margin: 0; }
+  h1 { font-size: 20px; color: #D6A85C; margin: 0 0 6px; }
+  .hint { font-size: 13px; color: #9A8A70; margin-bottom: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+  .card { background: #231B14; border: 1px solid rgba(214,168,92,.35); border-radius: 8px; overflow: hidden; }
+  .pic { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #0F0C09; display: block; }
+  .body { padding: 12px 14px 16px; }
+  h3 { font-size: 15px; margin: 0 0 6px; color: #D6A85C; }
+  .id { font-size: 11px; color: #7E7059; margin-bottom: 8px; font-family: Consolas, monospace; }
+  p { font-size: 12px; line-height: 1.65; margin: 0 0 8px; color: #C9BCA3; }
+  .opt { font-size: 12px; line-height: 1.6; color: #8FA6A6; margin-bottom: 4px; }
+  .miss { font-size: 11px; color: #C9553F; }
+</style>
+</head>
+<body>
+<h1>奇遇事件预览</h1>
+<div class="hint">下方逐条列出 config/events.json 中的全部事件；图片为 1:1 显示，若显示为深色空白即表示该图片文件不存在。</div>
+<div id="grid" class="grid"></div>
+<script>
+const grid = document.getElementById('grid');
+fetch('../config/events.json')
+  .then((r) => r.json())
+  .then((cfg) => {
+    cfg.events.forEach((ev) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      const img = document.createElement('img');
+      img.className = 'pic';
+      img.alt = ev.title;
+      img.src = '../' + ev.image;
+
+      const body = document.createElement('div');
+      body.className = 'body';
+
+      const h3 = document.createElement('h3');
+      h3.textContent = ev.title;
+      const idLine = document.createElement('div');
+      idLine.className = 'id';
+      idLine.textContent = ev.id + ' · ' + ev.image;
+      const desc = document.createElement('p');
+      desc.textContent = ev.description;
+
+      body.append(h3, idLine, desc);
+
+      const miss = document.createElement('div');
+      miss.className = 'miss';
+      miss.textContent = '图片缺失';
+      miss.style.display = 'none';
+      img.addEventListener('error', () => { miss.style.display = 'block'; });
+      img.addEventListener('load', () => { miss.style.display = 'none'; });
+      body.appendChild(miss);
+
+      (ev.choices || []).forEach((ch) => {
+        const d = document.createElement('div');
+        d.className = 'opt';
+        d.textContent = '· ' + ch.label + ' — ' + ch.result;
+        body.appendChild(d);
+      });
+
+      card.append(img, body);
+      grid.appendChild(card);
+    });
+  });
+</script>
+</body>
+</html>

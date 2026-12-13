@@ -76,8 +76,6 @@ export class HudView {
     const categories = [
       { key: 'normalWeapon', labelKey: 'hud.enhance.normal', target: 'hud.enhanceNormal' },
       { key: 'specialWeapon', labelKey: 'hud.enhance.special', target: 'hud.enhanceSpecial' },
-      // 药品强化本期未实装：保留入口并标注「后续开放」，教程需指向该控件（设计文档 §5.2 / §12）。
-      { key: 'itemWeapon', labelKey: 'hud.enhance.item', target: 'hud.enhanceItem', pending: true },
     ];
     this.enhanceEl.innerHTML = '';
     this.enhanceValues = new Map();
@@ -272,13 +270,29 @@ export class HudView {
     this.itemSlots.forEach((slot, index) => {
       const itemId = itemBar[index] ?? null;
       const item = itemId ? this.itemMap.get(itemId) : null;
-      slot.textContent = item?.name ?? itemId ?? '';
+      const label = item?.name ?? itemId ?? '';
+      // 有图标时槽内只放图片，道具名退到 title / aria-label；图标缺失或加载失败回退为文字，避免空槽。
+      slot.textContent = '';
+      if (item?.icon) {
+        const icon = document.createElement('img');
+        icon.className = 'hud__item-slot-icon';
+        icon.src = item.icon;
+        icon.alt = label;
+        icon.addEventListener('error', () => {
+          slot.textContent = label;
+        });
+        slot.appendChild(icon);
+      } else {
+        slot.textContent = label;
+      }
       slot.classList.toggle('is-filled', Boolean(itemId));
       slot.classList.toggle('is-locked', Boolean(itemId) && !this.itemBarUsable);
       // 有道具即可点击查看菜单；「使用」是否可用由菜单里的按钮控制。
       slot.disabled = !itemId;
       slot.setAttribute('aria-haspopup', itemId ? 'menu' : 'false');
-      slot.title = '';
+      slot.title = itemId ? label : '';
+      if (itemId) slot.setAttribute('aria-label', label);
+      else slot.removeAttribute('aria-label');
     });
 
     // 浮层需要知道 HUD 实际高度，才能让遮罩从顶部栏下方开始。

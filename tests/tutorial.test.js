@@ -152,10 +152,10 @@ test('教程会话: persist 门控生效，endTutorial 还原且不删档', asyn
 
   // 教程内的各类进度操作全部被 persist 门控拦截。
   controller.completeNode('t0_0');
-  controller.setLastScene('battle', { nodeId: 't1_0' });
+  controller.setLastScene('battle', { nodeId: 't3_0' });
   controller.applyBattleResult(
     { result: 'win', playerSavedData: controller.runState.toSavedData() },
-    { nodeId: 't1_0' },
+    { nodeId: 't3_0' },
   );
   assertEqual(saved.length, 1, '教程会话内不得写 SaveRecord');
 
@@ -348,7 +348,7 @@ test('教程步骤: 事件名 / 文案键 / 目标前缀 / 收尾步契约', asy
   assert(steps.length > 0);
 
   const seen = new Set();
-  const allowedPrefixes = ['home.', 'hud.', 'map.', 'event.', 'inventory.', 'settings.', 'battle.'];
+  const allowedPrefixes = ['home.', 'hud.', 'map.', 'event.', 'chest.', 'shop.', 'inventory.', 'settings.', 'skills.', 'battle.'];
   for (const step of steps) {
     assert(!seen.has(step.id), `步骤 id 重复: ${step.id}`);
     seen.add(step.id);

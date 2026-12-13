@@ -7,12 +7,14 @@ const GAP = 12;
 const MOBILE_BREAKPOINT = '(max-width: 860px)';
 
 export class TutorialOverlay {
-  constructor({ host, manager, texts, getScene = null }) {
+  constructor({ host, manager, texts, getScene = null, bosses = [] }) {
     if (!host) throw new Error('TutorialOverlay: host 必填');
     if (!manager) throw new Error('TutorialOverlay: manager 必填');
     this.host = host;
     this.manager = manager;
     this.texts = texts ?? {};
+    // 收尾弹窗轮播用的各层 BOSS 待机动图，由 main.js 从 bosses.json 提取后注入。
+    this.bosses = bosses;
     // 步骤声明的 scene 与当前场景不一致时先隐藏，等 scene.entered 重绘（避免首页误判目标缺失）。
     this.getScene = getScene;
     this.step = null;
@@ -43,6 +45,11 @@ export class TutorialOverlay {
 
     this.blockersEl = document.createElement('div');
     this.blockersEl.className = 'tutorial-blockers';
+
+    // 挡板挖洞时框内不叠遮罩，用这层透明区域继续拦住点击（只指引不误触）。
+    this.hitEl = document.createElement('div');
+    this.hitEl.className = 'tutorial-hit hidden';
+    this.blockersEl.appendChild(this.hitEl);
 
     this.bubble = document.createElement('div');
     this.bubble.className = 'tutorial-bubble';
@@ -179,7 +186,7 @@ export class TutorialOverlay {
     this.layer.classList.remove('hidden');
     this._renderHoles(elements);
     this._renderBlockers(step, elements);
-    this._renderBubble(step, primary);
+    this._renderBubble(step, primary, elements);
   }
 
   relayout() {
@@ -212,48 +219,71 @@ export class TutorialOverlay {
     });
   }
 
-  // 放行洞：allowTargetClick=true 时遮罩不再拦截点击，改用目标四周的挡板条遮住其余区域，
-  // 使目标矩形天然成为可点击的「洞」（等价于挖孔放行，且兼容遮罩透明度叠加）。
+  // 放行洞：遮罩不再铺满全屏，改用目标四周的挡板条围出洞，
+  // 框内完全不叠遮罩，亮度与「没有教程遮罩」时一致；框外才被挡板压暗。
   _renderBlockers(step, elements) {
     this.blockerPool.forEach((blocker) => blocker.classList.add('hidden'));
+    this.hitEl.classList.add('hidden');
     const primary = elements?.[0] ?? null;
-    if (step.allowTargetClick && primary) {
-      this.mask.classList.add('tutorial-mask--pass');
-      // 多个目标或战斗场景：只指引不拦截。多目标时挡板只能挖一个洞，
-      // 会把「离开 / 关闭」这类次要目标挡住（§5.3 步骤 10 需要两个都可点）。
-      if (step.scene === 'battle' || (elements?.length ?? 0) > 1) {
-        this.blockerPool.forEach((blocker) => blocker.classList.add('hidden'));
-        return;
-      }
-      const rect = primary.getBoundingClientRect();
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const areas = [
-        { left: 0, top: 0, width: vw, height: rect.top },
-        { left: 0, top: rect.bottom, width: vw, height: vh - rect.bottom },
-        { left: 0, top: rect.top, width: rect.left, height: rect.height },
-        { left: rect.right, top: rect.top, width: vw - rect.right, height: rect.height },
-      ];
-      areas.forEach((area, index) => {
-        while (this.blockerPool.length <= index) {
-          const blocker = document.createElement('div');
-          blocker.className = 'tutorial-blocker';
-          this.blockersEl.appendChild(blocker);
-          this.blockerPool.push(blocker);
-        }
-        const blocker = this.blockerPool[index];
-        blocker.classList.remove('hidden');
-        blocker.style.left = `${area.left}px`;
-        blocker.style.top = `${area.top}px`;
-        blocker.style.width = `${Math.max(0, area.width)}px`;
-        blocker.style.height = `${Math.max(0, area.height)}px`;
-      });
+    // 挡板只能挖一个洞：多目标或战斗场景若也挖洞，会挡住次要目标，故仍用整屏遮罩。
+    const canCarve = Boolean(primary) && (elements?.length ?? 0) === 1 && step.scene !== 'battle';
+    if (!canCarve) {
+      this.layer.classList.remove('tutorial-layer--carve');
+      // 放行步（多目标 / 战斗）不能有任何拦截层，沿用整屏透明；否则玩家点不到目标。
+      this.mask.classList.toggle('tutorial-mask--pass', Boolean(step.allowTargetClick));
       return;
     }
-    this.mask.classList.remove('tutorial-mask--pass');
+    this.mask.classList.add('tutorial-mask--pass');
+    this.layer.classList.add('tutorial-layer--carve');
+    const rect = primary.getBoundingClientRect();
+    // 不允许点击目标时，用透明层替遮罩拦住框内，避免误触被高亮的控件。
+    if (!step.allowTargetClick) {
+      this.hitEl.classList.remove('hidden');
+      this.hitEl.style.left = `${rect.left}px`;
+      this.hitEl.style.top = `${rect.top}px`;
+      this.hitEl.style.width = `${rect.width}px`;
+      this.hitEl.style.height = `${rect.height}px`;
+    }
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const areas = [
+      { left: 0, top: 0, width: vw, height: rect.top },
+      { left: 0, top: rect.bottom, width: vw, height: vh - rect.bottom },
+      { left: 0, top: rect.top, width: rect.left, height: rect.height },
+      { left: rect.right, top: rect.top, width: vw - rect.right, height: rect.height },
+    ];
+    areas.forEach((area, index) => {
+      while (this.blockerPool.length <= index) {
+        const blocker = document.createElement('div');
+        blocker.className = 'tutorial-blocker';
+        this.blockersEl.insertBefore(blocker, this.hitEl);
+        this.blockerPool.push(blocker);
+      }
+      const blocker = this.blockerPool[index];
+      blocker.classList.remove('hidden');
+      blocker.style.left = `${area.left}px`;
+      blocker.style.top = `${area.top}px`;
+      blocker.style.width = `${Math.max(0, area.width)}px`;
+      blocker.style.height = `${Math.max(0, area.height)}px`;
+    });
   }
 
-  _renderBubble(step, primary) {
+  // 多目标（如 HUD 的气血条 + 杀气条）取并集后再算气泡位置：
+  // 只按 primary 定位会把气泡压在下方的另一个目标上。
+  _unionRect(elements) {
+    if (!elements || elements.length === 0) return null;
+    const rects = elements.map((element) => element.getBoundingClientRect());
+    return {
+      left: Math.min(...rects.map((rect) => rect.left)),
+      top: Math.min(...rects.map((rect) => rect.top)),
+      right: Math.max(...rects.map((rect) => rect.right)),
+      bottom: Math.max(...rects.map((rect) => rect.bottom)),
+      width: Math.max(...rects.map((rect) => rect.right)) - Math.min(...rects.map((rect) => rect.left)),
+      height: Math.max(...rects.map((rect) => rect.bottom)) - Math.min(...rects.map((rect) => rect.top)),
+    };
+  }
+
+  _renderBubble(step, primary, elements = []) {
     this.bubbleText.textContent = this.texts[step.textKey] ?? step.textKey;
     this.nextButton.classList.toggle('hidden', step.advanceOn?.event !== TUTORIAL_EVENTS.NEXT);
 
@@ -267,7 +297,11 @@ export class TutorialOverlay {
       return;
     }
     this.bubble.classList.remove('tutorial-bubble--card', 'tutorial-bubble--center');
-    const rect = primary.getBoundingClientRect();
+    const rect = this._unionRect(elements.length > 0 ? elements : [primary]) ?? primary.getBoundingClientRect();
+    // 需要玩家点击的浮层内目标（宝箱 / 商店按钮）左右放置时贴到浮层面板外侧，
+    // 否则气泡会压在面板内容甚至按钮上；只对操作步生效，讲解步仍贴着目标本身。
+    const overlayPanel = step.allowTargetClick ? primary.closest?.('.overlay-panel') : null;
+    const panelRect = overlayPanel ? overlayPanel.getBoundingClientRect() : null;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const margin = 8;
@@ -283,12 +317,12 @@ export class TutorialOverlay {
           transform = 'translateY(-100%)';
           break;
         case 'left':
-          x = rect.left - GAP;
+          x = (panelRect ? Math.min(rect.left, panelRect.left) : rect.left) - GAP;
           y = rect.top + rect.height / 2;
           transform = 'translate(-100%, -50%)';
           break;
         case 'right':
-          x = rect.right + GAP;
+          x = (panelRect ? Math.max(rect.right, panelRect.right) : rect.right) + GAP;
           y = rect.top + rect.height / 2;
           transform = 'translateY(-50%)';
           break;
@@ -402,6 +436,26 @@ export class TutorialOverlay {
       this.relayout();
       return;
     }
+    // 技能树同样属于教程步骤：打开动作步或浮层内讲解步都照亮浮层而不是暂停。
+    const targetsSkills = Boolean(step?.targets?.some((target) => target.startsWith('skills.')));
+    const openingSkills = step?.advanceOn?.event === TUTORIAL_EVENTS.SKILLS_OPENED;
+    if (id === 'skills' && (targetsSkills || openingSkills)) {
+      this.relayout();
+      return;
+    }
+    // 宝箱 / 商店同理：进入动作步、开箱步与购买步都要照亮浮层，不能被暂停遮住引导。
+    const targetsChest = Boolean(step?.targets?.some((target) => target.startsWith('chest.')));
+    const openingChest = step?.advanceOn?.event === TUTORIAL_EVENTS.CHEST_ENTERED;
+    if (id === 'chest' && (targetsChest || openingChest)) {
+      this.relayout();
+      return;
+    }
+    const targetsShop = Boolean(step?.targets?.some((target) => target.startsWith('shop.')));
+    const openingShop = step?.advanceOn?.event === TUTORIAL_EVENTS.SHOP_ENTERED;
+    if (id === 'shop' && (targetsShop || openingShop)) {
+      this.relayout();
+      return;
+    }
     this.pause('overlay');
   }
 
@@ -428,26 +482,35 @@ export class TutorialOverlay {
   }
 
   // 收尾弹窗：tutorial_done 步骤（无目标 + 居中）由 renderStep 触发，关闭即上报 tutorial.finished。
-  // 视频静音自动循环播放，避免移动端自动播放被拦截；玩家也可直接点按钮结束。
+  // 下方动图轮播各层 BOSS 的待机 GIF，关掉弹窗时停掉定时器。
   showDoneDialog() {
     const caption = document.createElement('p');
     caption.className = 'tutorial-dialog__video-title';
-    caption.textContent = this.texts['tutorial.done.videoTitle'];
 
-    const video = document.createElement('video');
-    video.className = 'tutorial-dialog__video';
-    video.src = 'assets/videos/boss_intro.mp4';
-    video.poster = 'assets/敌人/像素/Boss/奶龙/待机.jpg';
-    video.muted = true;
-    video.autoplay = true;
-    video.loop = true;
-    video.controls = true;
-    video.preload = 'metadata';
-    video.setAttribute('playsinline', '');
+    const frame = document.createElement('img');
+    frame.className = 'tutorial-dialog__video';
+    frame.alt = '';
 
     const media = document.createElement('div');
     media.className = 'tutorial-dialog__media';
-    media.append(caption, video);
+    media.append(caption, frame);
+
+    const bosses = (this.bosses ?? []).filter((boss) => boss?.gif);
+    let index = 0;
+    let timer = null;
+    const paint = () => {
+      const boss = bosses[index % bosses.length];
+      index += 1;
+      caption.textContent = boss.name;
+      frame.src = boss.gif;
+      frame.alt = boss.name;
+    };
+    if (bosses.length === 0) {
+      caption.textContent = this.texts['tutorial.done.videoTitle'];
+    } else {
+      paint();
+      if (bosses.length > 1) timer = setInterval(paint, 2400);
+    }
 
     return this._showDialog({
       title: this.texts['tutorial.done.title'],
@@ -455,6 +518,10 @@ export class TutorialOverlay {
       media,
       actions: [{ text: this.texts['tutorial.done.button'], primary: true, value: 'done' }],
       dismissValue: 'done',
+      onSettle: () => {
+        if (timer) clearInterval(timer);
+        timer = null;
+      },
     });
   }
 
@@ -468,7 +535,7 @@ export class TutorialOverlay {
     });
   }
 
-  _showDialog({ title, text, media, actions, dismissValue }) {
+  _showDialog({ title, text, media, actions, dismissValue, onSettle = null }) {
     return new Promise((resolve) => {
       const mask = document.createElement('div');
       mask.className = 'overlay-mask tutorial-dialog-mask';
@@ -488,6 +555,7 @@ export class TutorialOverlay {
         if (settled) return;
         settled = true;
         this.dialog = null;
+        onSettle?.();
         mask.remove();
         resolve(value);
       };

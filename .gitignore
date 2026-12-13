@@ -6,6 +6,7 @@ Thumbs.db
 
 # 本地临时产物
 .screenshots/
+docs/screenshots/
 .trae-html-share-packages/
 *.zip
 ~$*

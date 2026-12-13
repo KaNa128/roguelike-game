@@ -13,8 +13,8 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(8, 6, 5, 0.74);
-  backdrop-filter: blur(3px);
+  background: rgba(8, 6, 5, 0.45);
+  backdrop-filter: blur(2px);
 }
 
 /* 保留顶部 HUD 的浮层：遮罩从 HUD 下方开始，HUD 保持可见可点。 */
@@ -49,7 +49,7 @@
 
 .overlay-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 32px;
   letter-spacing: 0.18em;
   color: var(--gold-soft);
 }
@@ -61,7 +61,7 @@
   border-radius: 999px;
   background: rgba(20, 16, 13, 0.6);
   color: var(--ink-dim);
-  font-size: 12px;
+  font-size: 23px;
   cursor: pointer;
 }
 
@@ -84,7 +84,7 @@
   border-radius: 10px;
   background: rgba(20, 16, 13, 0.62);
   color: var(--ink-dim);
-  font-size: 13px;
+  font-size: 25px;
   letter-spacing: 0.06em;
   cursor: pointer;
   transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
@@ -111,7 +111,7 @@
 .overlay-muted {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: 23px;
 }
 
 /* ---- 事件 ---- */
@@ -152,7 +152,7 @@
 
 .event-modal__title {
   margin: 0;
-  font-size: 18px;
+  font-size: 34px;
   letter-spacing: 0.12em;
   color: var(--gold-soft);
 }
@@ -164,7 +164,7 @@
   border: 1px solid rgba(214, 168, 92, 0.55);
   border-radius: 999px;
   background: rgba(214, 168, 92, 0.12);
-  font-size: 11px;
+  font-size: 21px;
   letter-spacing: 0.16em;
   vertical-align: 2px;
   color: var(--gold-soft);
@@ -175,13 +175,13 @@
   max-height: 260px;
   overflow: auto;
   line-height: 1.9;
-  font-size: 14px;
+  font-size: 26px;
   color: var(--ink-dim);
 }
 
 .event-modal__hint {
   margin: 0;
-  font-size: 12px;
+  font-size: 23px;
   letter-spacing: 0.2em;
   color: var(--ink-muted);
 }
@@ -196,7 +196,7 @@
   margin: 0;
   padding-left: 18px;
   color: var(--gold-soft);
-  font-size: 13px;
+  font-size: 25px;
   line-height: 1.9;
 }
 
@@ -206,35 +206,47 @@
   margin: 0 auto;
 }
 
+/* 结果态没有左侧配图，面板按内容收窄，避免左右各留 200px 空档。 */
+.overlay-panel:has(.event-modal__content--result) {
+  width: min(560px, 100%);
+}
+
 /* ---- 宝箱 ---- */
+/* 宝箱内容本身是竖条，面板按内容收窄，避免左右大片空位。 */
+.overlay-panel:has(.chest-modal) {
+  width: min(400px, 100%);
+}
+
 .chest-modal {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 8px 0 4px;
+  gap: 10px;
+  padding: 6px 0 2px;
 }
 
 .chest-modal__stage {
   position: relative;
   display: grid;
   place-items: center;
-  width: min(320px, 100%);
-  min-height: 220px;
+  /* 开箱前后素材尺寸不同，统一放进 1:1 方框，且不被下方文字挤压变形。 */
+  flex: 0 0 auto;
+  width: min(220px, 100%);
+  aspect-ratio: 1;
   border: 1px solid var(--line);
   border-radius: 16px;
   background:
     radial-gradient(circle at 50% 40%, rgba(214, 168, 92, 0.18), transparent 60%),
     linear-gradient(160deg, #2c231d, #171310);
   cursor: pointer;
+  overflow: hidden;
 }
 
 .chest-modal__image {
   position: relative;
   z-index: 1;
-  /* 未开箱、开箱动画、完全打开三种素材尺寸不同，统一缩放到同一视觉盒。 */
-  width: 200px;
-  height: 200px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 
@@ -242,21 +254,10 @@
   display: none;
 }
 
-.chest-modal__glyph {
-  position: absolute;
-  font-size: 76px;
-  color: rgba(240, 204, 140, 0.5);
-}
-
-.chest-modal__stage.is-open .chest-modal__glyph {
-  transform: scale(1.06);
-  transition: transform 0.3s ease;
-}
-
 .chest-modal__name {
   margin: 0;
-  font-size: 14px;
-  letter-spacing: 0.16em;
+  font-size: 22px;
+  letter-spacing: 0.12em;
   color: var(--ink-dim);
 }
 
@@ -264,13 +265,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .chest-modal__rewards h4 {
   margin: 0;
-  font-size: 13px;
-  letter-spacing: 0.16em;
+  font-size: 20px;
+  letter-spacing: 0.12em;
   color: var(--ink-muted);
 }
 
@@ -279,8 +280,8 @@
   padding: 0;
   list-style: none;
   color: var(--gold-soft);
-  font-size: 13px;
-  line-height: 1.9;
+  font-size: 20px;
+  line-height: 1.5;
   text-align: center;
 }
 
@@ -295,7 +296,7 @@
   display: flex;
   align-items: baseline;
   gap: 12px;
-  font-size: 13px;
+  font-size: 25px;
   color: var(--ink-dim);
 }
 
@@ -321,22 +322,29 @@
 
 .shop-modal__column h4 {
   margin: 0;
-  font-size: 14px;
+  font-size: 26px;
   letter-spacing: 0.14em;
   color: var(--gold-soft);
+}
+
+.shop-modal__icon {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  image-rendering: pixelated;
 }
 
 .shop-modal__category,
 .shop-modal__limit {
   margin: 0;
-  font-size: 12px;
+  font-size: 23px;
   color: var(--ink-dim);
 }
 
 .shop-modal__effect {
   margin: 0;
   flex: 1 1 auto;
-  font-size: 12px;
+  font-size: 23px;
   line-height: 1.5;
   color: var(--ink-dim);
 }
@@ -371,7 +379,7 @@
 }
 
 .skills-modal__points {
-  font-size: 13px;
+  font-size: 25px;
   letter-spacing: 0.12em;
   color: var(--gold-soft);
 }
@@ -384,7 +392,7 @@
   border-radius: 8px;
   background: rgba(60, 44, 24, 0.55);
   color: var(--gold-soft);
-  font-size: 12px;
+  font-size: 23px;
   line-height: 1.5;
 }
 
@@ -404,8 +412,8 @@
   grid-template-columns: repeat(var(--skill-cols, 3), minmax(0, 1fr));
   grid-template-rows: repeat(var(--skill-rows, 4), auto);
   /* 行距压紧，连线更斜、分支夹角更明显；仍留出上下偏移的余量。 */
-  gap: 22px 12px;
-  padding: 8px 0 20px;
+  gap: 12px 12px;
+  padding: 8px 0 6px;
 }
 
 /* 详情浮层固定在视口坐标，由 JS 跟随鼠标定位，不参与树布局。 */
@@ -429,7 +437,7 @@
 
 .skills-detail__name {
   display: block;
-  font-size: 17px;
+  font-size: 32px;
   letter-spacing: 0.08em;
   color: var(--gold-soft);
 }
@@ -437,7 +445,7 @@
 .skills-detail__meta {
   display: block;
   margin-top: 8px;
-  font-size: 15px;
+  font-size: 28px;
 }
 
 .skills-detail__levels {
@@ -446,7 +454,7 @@
 }
 
 .skills-detail__level {
-  font-size: 14px;
+  font-size: 26px;
   line-height: 1.75;
   color: var(--ink-muted);
 }
@@ -511,7 +519,8 @@
   align-items: center;
   justify-content: center;
   gap: 1px;
-  width: clamp(64px, 6vw, 82px);
+  /* 字号放大后 4 字技能名需要更宽的圆，否则会被 flex 压扁裁切。 */
+  width: clamp(96px, 7.4vw, 104px);
   aspect-ratio: 1;
   padding: 6px;
   border: 2px solid var(--skill-accent);
@@ -523,14 +532,14 @@
 }
 
 .skill-node__name {
-  font-size: 11px;
+  font-size: 21px;
   line-height: 1.25;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   color: var(--ink);
 }
 
 .skill-node__level {
-  font-size: 9px;
+  font-size: 17px;
   letter-spacing: 0.06em;
   color: var(--skill-accent);
 }
@@ -609,7 +618,7 @@
 
 .inventory-modal__col h4 {
   margin: 0;
-  font-size: 13px;
+  font-size: 25px;
   letter-spacing: 0.14em;
   color: var(--ink-muted);
 }
@@ -623,7 +632,7 @@
 .inventory-modal__filter {
   min-height: 30px;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: 21px;
 }
 
 .inventory-modal__filter.is-active {
@@ -670,7 +679,7 @@
 }
 
 .inventory-modal__item-name {
-  font-size: 13px;
+  font-size: 25px;
   color: var(--ink-dim);
 }
 
@@ -688,12 +697,12 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: rgba(20, 16, 13, 0.4);
-  font-size: 12px;
+  font-size: 23px;
 }
 
 .inventory-modal__slot strong {
   color: var(--ink-dim);
-  font-size: 13px;
+  font-size: 25px;
 }
 
 .inventory-modal__detail {
@@ -710,12 +719,12 @@
   justify-content: space-between;
   gap: 8px;
   color: var(--gold-soft);
-  font-size: 14px;
+  font-size: 26px;
 }
 
 .inventory-modal__line {
   margin: 0;
-  font-size: 12px;
+  font-size: 23px;
   line-height: 1.7;
   color: var(--ink-dim);
 }
@@ -726,7 +735,7 @@
   align-items: center;
   gap: 8px;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 23px;
   color: var(--ink-dim);
 }
 
@@ -735,7 +744,7 @@
   grid-template-columns: 1fr auto;
   gap: 6px 10px;
   margin: 0;
-  font-size: 12px;
+  font-size: 23px;
   color: var(--ink-dim);
 }
 
@@ -751,6 +760,11 @@
 }
 
 /* ---- 设置 ---- */
+/* 设置只有一列开关，面板按内容收窄，避免左右各留一大片空位。 */
+.overlay-panel:has(.settings-modal) {
+  width: min(560px, 100%);
+}
+
 .settings-modal {
   display: flex;
   flex-direction: column;
@@ -768,7 +782,7 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   background: rgba(20, 16, 13, 0.45);
-  font-size: 13px;
+  font-size: 25px;
   color: var(--ink-dim);
 }
 

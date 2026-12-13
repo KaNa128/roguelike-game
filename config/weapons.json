@@ -39,7 +39,7 @@
       },
       "upgradeTreeId": null,
       "soulForgeId": null,
-      "comboIds": ["combo_basic"]
+      "comboIds": ["combo_basic", "combo_triple_special"]
     },
     {
       "id": "two_hand_blade",
@@ -79,7 +79,7 @@
       },
       "upgradeTreeId": null,
       "soulForgeId": null,
-      "comboIds": ["combo_basic"]
+      "comboIds": ["combo_basic", "combo_triple_special"]
     },
     {
       "id": "axe",
@@ -88,7 +88,7 @@
       "enabled": true,
       "art": {
         "idle": "assets/角色/单手剑/待机.gif",
-        "attack": "assets/角色/单手剑/攻击.gif",
+        "attack": "assets/角色/巨斧/攻击.gif",
         "hurt": "assets/角色/单手剑/受击.gif"
       },
       "attacks": {
@@ -107,7 +107,7 @@
       },
       "upgradeTreeId": null,
       "soulForgeId": null,
-      "comboIds": []
+      "comboIds": ["combo_axe_triple"]
     },
     {
       "id": "bow",
@@ -116,7 +116,7 @@
       "enabled": true,
       "art": {
         "idle": "assets/角色/单手剑/待机.gif",
-        "attack": "assets/角色/单手剑/攻击.gif",
+        "attack": "assets/角色/弓箭/攻击.gif",
         "hurt": "assets/角色/单手剑/受击.gif"
       },
       "attacks": {
@@ -135,7 +135,7 @@
       },
       "upgradeTreeId": null,
       "soulForgeId": null,
-      "comboIds": []
+      "comboIds": ["combo_bow_pierce"]
     }
   ]
 }

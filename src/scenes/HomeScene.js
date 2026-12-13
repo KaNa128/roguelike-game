@@ -87,13 +87,7 @@ export function createHomeScene() {
     inventory.textContent = ctx.texts['scene.home.inventory'];
     inventory.addEventListener('click', () => ctx.openOverlay('inventory'));
 
-    const codex = document.createElement('button');
-    codex.type = 'button';
-    codex.className = 'scene-action';
-    codex.disabled = true;
-    codex.textContent = ctx.texts['scene.home.codex'];
-
-    actions.append(start, continueButton, inventory, codex);
+    actions.append(start, continueButton, inventory);
     page.append(hero, actions);
     container.appendChild(page);
   }

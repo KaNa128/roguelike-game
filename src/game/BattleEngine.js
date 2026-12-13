@@ -373,6 +373,12 @@ export class BattleEngine {
 
     this.buffSystem.endTurn();
 
+    // 切换冷却按回合推进：切换当回合不递减，之后每个回合结束减 1。
+    // 剩余值即「还需等待的回合数」，为 0 时下一回合才可再次切换。
+    if (!state.switchUsedThisTurn && state.switchCooldownRemaining > 0) {
+      state.switchCooldownRemaining -= 1;
+    }
+
     this.emit('turnEnd', { meta: { turn: state.turn } });
   }
 
@@ -737,9 +743,15 @@ export class BattleEngine {
 
   // 当前手持武器可用的玩家连招（含全局连招），供战斗界面左下角出招表渲染。
   getWeaponCombos() {
-    const weaponId = this.getPanelState().currentOrder[0];
-    const weapon = this.config.weapons.weapons.find((entry) => entry.id === weaponId);
-    const comboIds = weapon?.comboIds ?? [];
+    // 出招表覆盖面板两把普通武器与两把特殊武器，切换武器后不会丢掉另一把的连招。
+    const weaponIds = [...this.runState.normalWeapons, ...this.runState.specialWeapons];
+    const comboIds = [];
+    for (const weaponId of weaponIds) {
+      const weapon = this.config.weapons.weapons.find((entry) => entry.id === weaponId);
+      for (const comboId of weapon?.comboIds ?? []) {
+        if (!comboIds.includes(comboId)) comboIds.push(comboId);
+      }
+    }
     return comboIds
       .map((comboId) => this.config.combos.combos.find((combo) => combo.id === comboId))
       .filter((combo) => combo && combo.owner === 'player')
@@ -747,6 +759,8 @@ export class BattleEngine {
         id: combo.id,
         name: combo.name,
         pattern: [...combo.pattern],
+        // 武器限定连招（如巨斧三连）需要按位显示武器名，UI 不做二次推断。
+        patternWeapons: [...(combo.patternWeapons ?? [])],
         damageMultiplier: combo.bonus?.damageMultiplier ?? 1,
         extraBossRageCut: combo.bonus?.extraBossRageCut ?? 0,
       }));

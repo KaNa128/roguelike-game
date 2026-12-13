@@ -33,6 +33,7 @@ export class ComboSystem {
   matchSequence(sequence, { owner, bossId, enabledComboIds }) {
     const bonuses = new Map();
     const events = [];
+    const hits = [];
 
     for (const combo of this.combos) {
       if (combo.owner !== owner) continue;
@@ -45,6 +46,7 @@ export class ComboSystem {
       const interruptOn = combo.match?.interruptOn ?? [];
       const breakMode = combo.match?.breakMode ?? 'reset';
       const pattern = combo.pattern;
+      const weaponPattern = Array.isArray(combo.patternWeapons) ? combo.patternWeapons : null;
       let history = [];
 
       for (const entry of sequence) {
@@ -62,33 +64,64 @@ export class ComboSystem {
         const matched = window.every((item, index) => item.token === pattern[index]);
         if (!matched) continue;
 
+        // patternWeapons 按位置限定武器（null 表示不限），用于「巨斧-巨斧-巨斧」这类
+        // 同为普攻、只能靠武器区分的连招。
+        if (weaponPattern) {
+          const weaponMatched = window.every((item, index) => {
+            const required = weaponPattern[index] ?? null;
+            return required === null || item.weaponId === required;
+          });
+          if (!weaponMatched) continue;
+        }
+
         if (combo.scope === 'weapon') {
           const ending = window[window.length - 1];
           if (ending.weaponId !== combo.weaponId) continue;
         }
 
-        const targets = combo.applyTo === 'patternAllOps' ? window : [window[window.length - 1]];
-        for (const target of targets) {
-          const previous = bonuses.get(target.index);
-          bonuses.set(target.index, {
-            comboId: combo.id,
-            name: combo.name,
-            damageMultiplier: Math.max(previous?.damageMultiplier ?? 1, combo.bonus?.damageMultiplier ?? 1),
-            extraBossRageCut: round1((previous?.extraBossRageCut ?? 0) + (combo.bonus?.extraBossRageCut ?? 0)),
-          });
-        }
-
-        const last = window[window.length - 1];
-        events.push({
-          owner,
-          comboId: combo.id,
-          name: combo.name,
-          applyAtSeq: last.seq,
+        hits.push({
+          combo,
+          window,
+          specific: Boolean(weaponPattern),
+          start: window[0].index,
         });
 
         // 已触发的连招不跨段重复计算
         if (breakMode === 'reset') history = [];
       }
+    }
+
+    // 同一段操作同时满足通用连招与武器限定连招时，只结算更具体的武器限定连招，
+    // 避免「弓箭-特殊-弓箭」同时吃到基础连招的加成。
+    for (const hit of hits) {
+      const overshadowed = hits.some(
+        (other) => other !== hit
+          && other.start === hit.start
+          && other.window.length === hit.window.length
+          && other.specific
+          && !hit.specific,
+      );
+      if (overshadowed) continue;
+
+      const { combo, window } = hit;
+      const targets = combo.applyTo === 'patternAllOps' ? window : [window[window.length - 1]];
+      for (const target of targets) {
+        const previous = bonuses.get(target.index);
+        bonuses.set(target.index, {
+          comboId: combo.id,
+          name: combo.name,
+          damageMultiplier: Math.max(previous?.damageMultiplier ?? 1, combo.bonus?.damageMultiplier ?? 1),
+          extraBossRageCut: round1((previous?.extraBossRageCut ?? 0) + (combo.bonus?.extraBossRageCut ?? 0)),
+        });
+      }
+
+      const last = window[window.length - 1];
+      events.push({
+        owner,
+        comboId: combo.id,
+        name: combo.name,
+        applyAtSeq: last.seq,
+      });
     }
 
     return { bonuses, events };

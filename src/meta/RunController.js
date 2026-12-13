@@ -31,6 +31,8 @@ export class RunController {
     this.shopSession = null;
     this.shopRng = null;
     this.openedChests = new Set();
+    // 入战时记录本场敌人数：战斗结果包不回传敌人数，胜利金币需要它。
+    this.activeBattleEnemies = null;
     // 教程会话标记：教程临时局不写 IndexedDB 存档，结束后按快照还原（设计文档 §3）。
     this.tutorialSession = false;
     this.tutorialStartEventId = null;
@@ -392,9 +394,12 @@ export class RunController {
     if (!bossId) throw new Error('RunController.getBattleInput: 配置中没有任何敌人');
 
     if (overrides.nodeId !== undefined) this.nodeId = overrides.nodeId;
+    const enemies = overrides.enemies ?? node?.enemies ?? 1;
+    // 战斗结果包不含敌人数，入战时记下来，胜利结算的小兵金币按它计算。
+    this.activeBattleEnemies = enemies;
     return {
       bossId,
-      enemies: overrides.enemies ?? node?.enemies ?? 1,
+      enemies,
       scaling: overrides.scaling ?? { floor: this.floor },
       playerSavedData: run.toSavedData(),
     };
@@ -404,19 +409,47 @@ export class RunController {
     if (!payload?.playerSavedData) {
       throw new Error('RunController.applyBattleResult: 缺少 playerSavedData');
     }
-    const previous = this.getNodeType(meta.nodeId);
+    const node = meta.nodeId ? this.findNode(meta.nodeId) : null;
+    const previous = node?.type ?? null;
     this.runState = new RunState({ config: this.config, savedData: payload.playerSavedData });
 
     if (meta.nodeId !== undefined) this.nodeId = meta.nodeId;
     if (payload.result === 'win') {
       const nodeType = meta.nodeType ?? previous;
+      // 楼层与敌人数必须在 completeNode 之前取：Boss 节点完成会升层换图；Boss 金币不看敌人数。
+      const floor = this.floor;
+      const enemies = nodeType === 'boss' ? null : this.getBattleEnemyCount(node);
       // 调试入口的伪节点不在路线图中，只写回玩家状态，不推进地图。
-      if (meta.nodeId && this.findNode(meta.nodeId)) this.completeNode(meta.nodeId);
+      if (meta.nodeId && node) this.completeNode(meta.nodeId);
       // 普通战斗 +1 技能点，Boss 战 +3。
       this.runState.skillPoints += nodeType === 'boss' ? 3 : 1;
+      this.runState.gold += this.getBattleGoldReward(nodeType, floor, enemies);
     }
     this.persist();
     return this.getSnapshot();
+  }
+
+  // 战斗结果包不回传敌人数：优先读入战节点上 MapGenerator 写入的 enemies，缺省退回入战时的记录。
+  getBattleEnemyCount(node) {
+    const count = node?.enemies ?? this.activeBattleEnemies;
+    if (!Number.isInteger(count) || count < 1) {
+      throw new Error('RunController.getBattleEnemyCount: 无法确定本场战斗的敌人数');
+    }
+    return count;
+  }
+
+  // 胜利金币全部读配置：小兵按本场敌人数，Boss 按当前楼层固定值，缺配置直接报错。
+  getBattleGoldReward(nodeType, floor, enemies) {
+    const rewards = this.config.battleConfig?.rewards;
+    if (!rewards) throw new Error('RunController.getBattleGoldReward: 缺少 config/battle.config.json 的 rewards');
+    const gold =
+      nodeType === 'boss'
+        ? rewards.bossGoldByFloor?.[String(floor)]
+        : rewards.minionGoldPerEnemy * enemies;
+    if (!Number.isInteger(gold) || gold < 0) {
+      throw new Error(`RunController.getBattleGoldReward: config/battle.config.json 缺少第 ${floor} 层的金币奖励`);
+    }
+    return gold;
   }
 
   // ---- 路线图 -------------------------------------------------------
@@ -481,9 +514,37 @@ export class RunController {
         }
         return chapter;
       }
-      const pool = list.filter((entry) => entry.tier !== 'floorStart');
+      // 教程开场事件只在教程会话内播放：无论当前是否处于教程，都把它排除出普通随机池，
+      // 否则跳过教程后（tutorialStartEventId 已重置）普通事件节点会抽到开场引导。
+      const tutorialEventId =
+        this.tutorialStartEventId ??
+        this.config.tutorial?.tutorials?.[0]?.startEventId ??
+        null;
+      const pool = list.filter(
+        (entry) => entry.tier !== 'floorStart' && entry.id !== tutorialEventId,
+      );
       if (pool.length > 0) {
-        return pool[seedFromString(`${this.floorSeed}:${nodeId}`) % pool.length];
+        // 同层去重：按节点 id 排序后依次分配，保证同一层的多个普通事件节点不抽到同一条。
+        // 顺序与种子都固定，因此仍是确定性函数，重进路线图结果不变。
+        const layerNodeIds = (this.map?.nodes ?? [])
+          .filter((node) => node.type === 'event' && node.row > 0)
+          .map((node) => node.id)
+          .sort();
+        const order = layerNodeIds.indexOf(nodeId);
+        if (order < 0) {
+          return pool[seedFromString(`${this.floorSeed}:${nodeId}`) % pool.length];
+        }
+        const used = new Set();
+        let picked = null;
+        for (let i = 0; i <= order; i += 1) {
+          const key = layerNodeIds[i];
+          const remaining = pool.filter((entry) => !used.has(entry.id));
+          // 池子小于节点数时退化为全池取模，允许重复但不报错。
+          const source = remaining.length > 0 ? remaining : pool;
+          picked = source[seedFromString(`${this.floorSeed}:${key}`) % source.length];
+          used.add(picked.id);
+        }
+        return picked;
       }
     }
     const index = seedFromString(`${this.floorSeed}:${nodeId}`) % list.length;
@@ -524,18 +585,20 @@ export class RunController {
   openChest(nodeId) {
     if (this.openedChests.has(nodeId)) return { nodeId, rewards: [], alreadyOpened: true };
     const chest = this.pickEntry('chests', nodeId);
-    const rewards = this.applyEffects(chest.rewards ?? []);
+    // 宝箱金币区间随机按节点派生种子，同一种子同节点奖励可复现。
+    const rng = new Rng(seedFromString(`${this.floorSeed}:chest:${nodeId}`));
+    const rewards = this.applyEffects(chest.rewards ?? [], rng);
     this.openedChests.add(nodeId);
     this.persist();
     return { nodeId, rewards, alreadyOpened: false };
   }
 
   // 效果统一走这里，保证 UI 只拿到结构化结果，不自行计算。
-  applyEffects(effects) {
+  applyEffects(effects, rng = null) {
     const run = this.ensureRun();
     const applied = [];
     for (const effect of effects) {
-      const value = effect.value ?? 0;
+      const value = this.resolveEffectValue(effect, rng);
       switch (effect.kind) {
         case 'gold':
           run.gold = Math.max(0, run.gold + value);
@@ -556,9 +619,24 @@ export class RunController {
         default:
           throw new Error(`RunController.applyEffects: 未知效果类型 ${effect.kind}`);
       }
-      applied.push(deepClone(effect));
+      // 区间效果把抽到的值写回 value，UI 直接展示实际数值。
+      applied.push({ ...deepClone(effect), value });
     }
     return applied;
+  }
+
+  // gold 效果支持 min / max / step 区间：按注入 Rng 取一个步进整数，禁止裸 Math.random。
+  resolveEffectValue(effect, rng) {
+    if (effect.kind !== 'gold' || effect.min === undefined) return effect.value ?? 0;
+    const { min, max, step } = effect;
+    if (!rng) throw new Error('RunController.resolveEffectValue: 区间金币效果缺少注入的 Rng');
+    if (!Number.isInteger(min) || !Number.isInteger(max) || !Number.isInteger(step) || step < 1 || max < min) {
+      throw new Error(
+        `RunController.resolveEffectValue: 金币区间配置非法（min=${min}, max=${max}, step=${step}）`,
+      );
+    }
+    const steps = Math.floor((max - min) / step);
+    return min + rng.int(0, steps) * step;
   }
 
   // ---- 商店 ---------------------------------------------------------
@@ -619,9 +697,18 @@ export class RunController {
     return column.offers.find((entry) => entry.id === offerId) ?? null;
   }
 
+  // 教程商店使用 tutorial.json 里独立的一套价格，与正式商店价格解耦：
+  // 正式价格后续单独调整时不会影响教程演示，教程价格也不写进 shop.json。
+  tutorialShopPrices() {
+    if (!this.tutorialSession) return null;
+    const tutorial = this.config.tutorial?.tutorials?.find((entry) => entry.enabled) ?? null;
+    return tutorial?.shopPrices ?? null;
+  }
+
   getShopSnapshot() {
     const run = this.ensureRun();
     const session = this.ensureShopSession();
+    const prices = this.tutorialShopPrices();
     const columns = this.config.shop.columns.map((column) => {
       const refreshCount = session.refreshCounts[column.id] ?? 0;
       const source = column.pool
@@ -633,7 +720,9 @@ export class RunController {
         id: column.id,
         titleKey: column.titleKey,
         refreshCount,
-        refreshCost: column.refresh.baseCost + column.refresh.costStep * refreshCount,
+        refreshCost: prices
+          ? prices.refreshCost
+          : column.refresh.baseCost + column.refresh.costStep * refreshCount,
         freeRefresh: session.freeRefresh[column.id] ?? 0,
         offers: source.map((offer) => {
           const key = this.offerKey(column.id, offer.id);
@@ -641,6 +730,7 @@ export class RunController {
           const buyCount = session.purchaseCounts[key] ?? 0;
           return {
             ...deepClone(offer),
+            price: prices ? prices.price : offer.price,
             limit,
             buyCount,
             remaining: Math.max(0, limit - buyCount),
@@ -690,9 +780,10 @@ export class RunController {
     if (offer.kind === 'item' && offer.mode === 'bar' && !run.hasItemBarSpace()) {
       return { ok: false, reason: 'barFull' };
     }
-    if (run.gold < offer.price) return { ok: false, reason: 'gold' };
+    const price = this.tutorialShopPrices()?.price ?? offer.price;
+    if (run.gold < price) return { ok: false, reason: 'gold' };
 
-    run.gold -= offer.price;
+    run.gold -= price;
     this.applyOffer(offer, column);
     session.purchaseCounts[key] = buyCount + 1;
 
@@ -794,7 +885,8 @@ export class RunController {
     if (!column) throw new Error(`RunController.refreshShopColumn: 未知栏位 ${columnId}`);
 
     const refreshCount = session.refreshCounts[columnId] ?? 0;
-    const cost = column.refresh.baseCost + column.refresh.costStep * refreshCount;
+    const cost = this.tutorialShopPrices()?.refreshCost
+      ?? column.refresh.baseCost + column.refresh.costStep * refreshCount;
     const free = session.freeRefresh[columnId] ?? 0;
     if (free > 0) {
       session.freeRefresh[columnId] = free - 1;

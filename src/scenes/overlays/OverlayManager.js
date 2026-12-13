@@ -42,8 +42,8 @@ export class OverlayManager {
     // 商店等浮层要求顶部 HUD 不被遮住，遮罩从 HUD 下方开始。
     if (overlay.keepHud) mask.classList.add('overlay-mask--hud-shared');
 
-    // 背包 / 设置需要被教程聚光灯定位，面板与关闭按钮挂统一目标名。
-    const tutorialPrefix = id === 'inventory' || id === 'settings' ? id : null;
+    // 背包 / 技能树 / 设置 / 宝箱 / 商店需要被教程聚光灯定位，面板与关闭按钮挂统一目标名。
+    const tutorialPrefix = ['inventory', 'settings', 'skills', 'chest', 'shop'].includes(id) ? id : null;
 
     const panel = document.createElement('div');
     panel.className = 'overlay-panel';
@@ -114,6 +114,8 @@ export class OverlayManager {
 
   teardown(result) {
     const resolve = this.resolve;
+    // 关闭钩子要能区分是哪个浮层：教程按浮层 id 上报对应 closed 事件，避免误推进别的步骤。
+    const closedId = this.currentId;
     if (this.onKeydown) document.removeEventListener('keydown', this.onKeydown);
     this.instance?.destroy?.();
     this.mask?.remove();
@@ -126,7 +128,7 @@ export class OverlayManager {
     this.onKeydown = null;
 
     if (resolve) resolve(result);
-    this.onClose?.();
+    this.onClose?.(closedId);
   }
 
   current() {

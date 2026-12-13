@@ -27,11 +27,14 @@ const TUTORIAL_TARGET_NAMES = [
   'hud.root', 'hud.inventory', 'hud.avatar', 'hud.hp', 'hud.rage', 'hud.gold',
   'hud.enhanceNormal', 'hud.enhanceSpecial', 'hud.enhanceItem', 'hud.settings',
   'map.nodeArea', 'event.panel', 'event.choices', 'event.close', 'event.leave',
+  'chest.panel', 'chest.open', 'chest.take', 'chest.close',
+  'shop.panel', 'shop.buy', 'shop.close',
   'inventory.panel', 'inventory.list', 'inventory.equipment', 'inventory.detail',
   'inventory.combo', 'inventory.stats', 'inventory.close',
   'settings.panel', 'settings.close',
+  'skills.panel', 'skills.close',
   'battle.playerCard', 'battle.playerBars', 'battle.playerBuffs', 'battle.playerSequence',
-  'battle.intent', 'battle.enemyCard', 'battle.badges', 'battle.panel',
+  'battle.intent', 'battle.enemyCard', 'battle.enemyRage', 'battle.badges', 'battle.panel',
   'battle.switch', 'battle.defend', 'battle.undo', 'battle.submit', 'battle.combo',
 ];
 const TUTORIAL_PANEL_KEYS = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2'];
@@ -41,8 +44,11 @@ const TUTORIAL_PLACEMENTS = ['top', 'bottom', 'left', 'right', 'center'];
 const TUTORIAL_EVENTS = [
   'tutorial.started', 'tutorial.next', 'tutorial.skip', 'scene.entered',
   'event.opened', 'event.resolved', 'event.closed',
+  'chest.entered', 'chest.opened', 'chest.closed',
+  'shop.entered', 'shop.bought', 'shop.closed',
   'inventory.opened', 'inventory.closed',
   'settings.opened', 'settings.closed',
+  'skills.opened', 'skills.closed',
   'battle.entered', 'battle.commandAdded', 'battle.switchResolved',
   'battle.turnStarted', 'battle.settlementCompleted', 'tutorial.finished',
 ];
@@ -291,6 +297,23 @@ class ConfigValidator {
         });
       }
 
+      if (combo.patternWeapons !== undefined) {
+        if (this.check(Array.isArray(combo.patternWeapons), `${path}.patternWeapons`, '必须是数组')) {
+          this.check(
+            combo.patternWeapons.length === (combo.pattern?.length ?? 0),
+            `${path}.patternWeapons`,
+            '长度必须与 pattern 一致',
+          );
+          combo.patternWeapons.forEach((weaponId, weaponIndex) => {
+            this.check(
+              weaponId === null || isNonEmptyString(weaponId),
+              `${path}.patternWeapons[${weaponIndex}]`,
+              '必须是 null 或非空字符串',
+            );
+          });
+        }
+      }
+
       if (this.check(isPlainObject(combo.match), `${path}.match`, '必须是对象')) {
         this.check(typeof combo.match.consecutive === 'boolean', `${path}.match.consecutive`, '必须是布尔值');
         if (this.check(Array.isArray(combo.match.interruptOn), `${path}.match.interruptOn`, '必须是数组')) {
@@ -464,6 +487,14 @@ class ConfigValidator {
       this.itemsById.set(item.id, item);
 
       this.check(isNonEmptyString(item.name), `${path}.name`, '必填非空字符串');
+      // 三个图标路径分别服务战斗 / HUD、背包与商店，缺任何一个都会让对应界面退回文字。
+      ['icon', 'inventoryIcon', 'shopIcon'].forEach((field) => {
+        this.check(
+          isNonEmptyString(item[field]) && item[field].startsWith('assets/icons/'),
+          `${path}.${field}`,
+          '必须是非空字符串且位于 assets/icons/ 下',
+        );
+      });
       this.check(isNumber(item.heal) && item.heal >= 0, `${path}.heal`, '必须 ≥ 0 的数字');
       this.check(isInteger(item.usesPerBattle) && item.usesPerBattle >= 1, `${path}.usesPerBattle`, '必须 ≥ 1 的整数');
       this.check(isInteger(item.animDurationMs) && item.animDurationMs > 0, `${path}.animDurationMs`, '必须是正整数');
@@ -591,6 +622,22 @@ class ConfigValidator {
     }
 
     const nodeIds = this.validateTutorialMap(tutorial, path);
+
+    // 教程商店独立价格：与 shop.json 正式价格解耦，供教程演示统一标成 0。
+    if (tutorial.shopPrices !== undefined) {
+      if (this.check(isPlainObject(tutorial.shopPrices), `${path}.shopPrices`, '必须是对象')) {
+        this.check(
+          isNumber(tutorial.shopPrices.price) && tutorial.shopPrices.price >= 0,
+          `${path}.shopPrices.price`,
+          '必须是 ≥ 0 的数字',
+        );
+        this.check(
+          isInteger(tutorial.shopPrices.refreshCost) && tutorial.shopPrices.refreshCost >= 0,
+          `${path}.shopPrices.refreshCost`,
+          '必须是 ≥ 0 的整数',
+        );
+      }
+    }
 
     if (this.check(isNonEmptyString(tutorial.startEventId), `${path}.startEventId`, '必填非空字符串')) {
       const events = this.config.events?.events ?? [];
@@ -754,7 +801,19 @@ class ConfigValidator {
     if (!this.check(EFFECT_KINDS.includes(effect.kind), `${path}.kind`, `必须是 ${EFFECT_KINDS.join(' / ')}`)) {
       return;
     }
-    this.check(isInteger(effect.value), `${path}.value`, '必须是整数');
+    // gold 允许用 min / max / step 区间代替固定 value，运行时按注入 Rng 抽取。
+    if (effect.kind === 'gold' && effect.min !== undefined) {
+      this.check(isInteger(effect.min) && effect.min >= 0, `${path}.min`, '必须是 ≥ 0 的整数');
+      this.check(
+        isInteger(effect.max) && isInteger(effect.min) && effect.max >= effect.min,
+        `${path}.max`,
+        '必须是 ≥ min 的整数',
+      );
+      this.check(isInteger(effect.step) && effect.step >= 1, `${path}.step`, '必须是 ≥ 1 的整数');
+      this.check(effect.value === undefined, `${path}.value`, '区间金币效果不要再写固定 value');
+    } else {
+      this.check(isInteger(effect.value), `${path}.value`, '必须是整数');
+    }
 
     if (effect.kind === 'item') {
       if (this.check(isNonEmptyString(effect.itemId), `${path}.itemId`, 'item 效果必须提供 itemId')) {
@@ -1111,6 +1170,14 @@ class ConfigValidator {
 
     if (!this.check(allowedKinds.includes(offer.kind), `${path}.kind`, `必须是 ${allowedKinds.join(' / ')}`)) return;
     this.check(isInteger(offer.price) && offer.price >= 0, `${path}.price`, '必须是 ≥ 0 的整数');
+    // 图标与道具配置同规则：存在时必须位于 assets/icons/ 下，缺失时商品卡退回文字表现。
+    if (offer.shopIcon !== undefined) {
+      this.check(
+        isNonEmptyString(offer.shopIcon) && offer.shopIcon.startsWith('assets/icons/'),
+        `${path}.shopIcon`,
+        '必须是非空字符串且位于 assets/icons/ 下',
+      );
+    }
     if (requireName) {
       this.check(isNonEmptyString(offer.name), `${path}.name`, '道具池商品必须提供 name');
       this.check(isNonEmptyString(offer.category), `${path}.category`, '道具池商品必须提供 category');
@@ -1359,8 +1426,7 @@ class ConfigValidator {
     }
 
     if (this.check(isPlainObject(root.switch), 'battle.config.json.switch', '必须是对象')) {
-      this.check(isInteger(root.switch.cooldownOps) && root.switch.cooldownOps >= 0, 'battle.config.json.switch.cooldownOps', '必须是 ≥ 0 的整数');
-      this.check(typeof root.switch.cooldownAcrossTurns === 'boolean', 'battle.config.json.switch.cooldownAcrossTurns', '必须是布尔值');
+      this.check(isInteger(root.switch.cooldownTurns) && root.switch.cooldownTurns >= 0, 'battle.config.json.switch.cooldownTurns', '必须是 ≥ 0 的整数');
     }
 
     if (this.check(isPlainObject(root.queue), 'battle.config.json.queue', '必须是对象')) {
@@ -1394,6 +1460,25 @@ class ConfigValidator {
 
     if (this.check(isPlainObject(root.display), 'battle.config.json.display', '必须是对象')) {
       this.check(root.display.decimals === 1, 'battle.config.json.display.decimals', '当前版本固定为 1');
+    }
+
+    if (this.check(isPlainObject(root.rewards), 'battle.config.json.rewards', '必须是对象')) {
+      this.check(
+        isInteger(root.rewards.minionGoldPerEnemy) && root.rewards.minionGoldPerEnemy >= 0,
+        'battle.config.json.rewards.minionGoldPerEnemy',
+        '必须是 ≥ 0 的整数',
+      );
+      if (this.check(isPlainObject(root.rewards.bossGoldByFloor), 'battle.config.json.rewards.bossGoldByFloor', '必须是对象')) {
+        const floors = Math.max(1, Number(this.config.map?.floors) || 1);
+        for (let floor = 1; floor <= floors; floor += 1) {
+          const gold = root.rewards.bossGoldByFloor[String(floor)];
+          this.check(
+            isInteger(gold) && gold >= 0,
+            `battle.config.json.rewards.bossGoldByFloor.${floor}`,
+            '必须是 ≥ 0 的整数',
+          );
+        }
+      }
     }
   }
 

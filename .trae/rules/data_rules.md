@@ -40,7 +40,7 @@
 - `bosses.phases[].actionWeights[].actionId` 必须存在于同 Boss 的 `actions`。
 - `bosses.reward` / `dropPoolId` 为预留字段，`drops.json` 未落地，当前 `bosses.json` 不写该字段，`Validator` 不校验掉落引用。
 - `bosses[].role` 只能是 `minion / boss`；`minion` 进普通战斗节点敌人池，`boss` 进每层 Boss 池。`role = "boss"` 的数量必须 ≥ `map.floors`，且至少存在 1 个 `minion`。
-- `combos.weaponId` / `bossId` 必须存在。
+- `combos.weaponId` / `bossId` 必须存在；`combos.patternWeapons` 中的非 `null` 项必须是已存在的武器 id。
 - `scenes.scenes[*].id` 必须非空且唯一；`background` 必须是 `assets/backgrounds/` 下的相对路径；文件缺失时由样式兜底，但键不得缺失。`Validator` 不限制 id 枚举，运行时只注册 `home / map / battle`。
 - `map.nodeTypes[].id` 必须属于 `battle / event / chest / shop / boss`；权重为非负整数且总和大于 0，必须包含 `battle`。
 - `map.floors` 为整局固定层数；每层顶部 Boss 由 `role = "boss"` 池按本局种子洗牌取用，三层不重复；最后一层 Boss 完成后整局通关，不再升层。

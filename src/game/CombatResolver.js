@@ -19,12 +19,6 @@ export class CombatResolver {
     }
   }
 
-  tickSwitchCooldown() {
-    if (this.state.switchCooldownRemaining > 0) {
-      this.state.switchCooldownRemaining -= 1;
-    }
-  }
-
   bossIndexOf(enemy) {
     return this.state.enemies.indexOf(enemy);
   }
@@ -83,7 +77,6 @@ export class CombatResolver {
         return this.resolveAttack(command, bonus, target);
       case 'defend': {
         const gained = this.blockSystem.gainPlayerBlock();
-        this.tickSwitchCooldown();
         return { executed: Boolean(gained) };
       }
       case 'switch':
@@ -206,7 +199,6 @@ export class CombatResolver {
     }
     if (bossRage.zeroed && !boss.breaking) boss.breakPending = true;
 
-    this.tickSwitchCooldown();
     return { executed: true, damage, bossRageCut: cut };
   }
 
@@ -215,7 +207,8 @@ export class CombatResolver {
     const player = state.player;
     const fromWeaponId = state.panelOrder[0];
     [state.panelOrder[0], state.panelOrder[1]] = [state.panelOrder[1], state.panelOrder[0]];
-    state.switchCooldownRemaining = this.config.battleConfig.switch.cooldownOps;
+    // 切换冷却按回合计时：这里只记录还需等待的回合数，逐回合递减在 TURN_END 完成。
+    state.switchCooldownRemaining = this.config.battleConfig.switch.cooldownTurns;
     state.switchUsedThisTurn = true;
 
     // 切换视为主动调息：杀气回满并解除本回合归零锁定，但不重置已用的归零回满次数。

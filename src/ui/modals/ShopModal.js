@@ -2,6 +2,21 @@
 
 import { formatText } from './text.js';
 import { SkillTreeModal } from './SkillTreeModal.js';
+import { TUTORIAL_EVENTS } from '../../tutorial/tutorialEvents.js';
+
+const SHOP_ICON_DIR = 'assets/icons/shop/';
+// 服务类商品没有 itemId 可查，用 kind / 强化类别兜底到固定素材，缺素材时仍退回文字。
+const SHOP_ICON_BY_KIND = {
+  skillPoint: 'offer_michuan.png',
+  upgradeSkill: 'offer_michuan.png',
+  refreshVoucher: 'offer_refresh.png',
+  maxRage: 'offer_amber.png',
+  respec: 'offer_xisui.png',
+};
+const SHOP_ICON_BY_ENHANCE = {
+  normalWeapon: 'offer_enh_normal.png',
+  specialWeapon: 'offer_enh_special_v2.png',
+};
 
 export class ShopModal {
   constructor({ config, texts }) {
@@ -42,6 +57,21 @@ export class ShopModal {
     return `${this.texts[category?.labelKey] ?? offer.enhanceCategory} ×${offer.amount ?? 1}`;
   }
 
+  // 商店图标：优先取商品自带的 shopIcon，其次按 itemId 从道具配置取，最后按 kind / 强化类别兜底。
+  offerIcon(offer) {
+    if (offer.shopIcon) return offer.shopIcon;
+    if (offer.kind === 'item') {
+      const item = this.config.items.items.find((entry) => entry.id === offer.itemId);
+      return item?.shopIcon ?? null;
+    }
+    if (offer.kind === 'enhance') {
+      const file = SHOP_ICON_BY_ENHANCE[offer.enhanceCategory];
+      return file ? `${SHOP_ICON_DIR}${file}` : null;
+    }
+    const file = SHOP_ICON_BY_KIND[offer.kind];
+    return file ? `${SHOP_ICON_DIR}${file}` : null;
+  }
+
   render() {
     this.container.innerHTML = '';
     this.container.classList.add('shop-modal');
@@ -73,18 +103,31 @@ export class ShopModal {
 
     const grid = document.createElement('div');
     grid.className = 'shop-modal__columns';
+    // 教程需要定位「第一件商品」的购买按钮，按渲染顺序记序号。
+    let offerIndex = 0;
 
     const footer = document.createElement('div');
     footer.className = 'shop-modal__footer';
 
     for (const column of this.snapshot.columns) {
       // 每件商品独占一个位置，商品名直接作为该位置的标题。
-      for (const offer of column.offers) {
-        const section = document.createElement('section');
+      for (const offer of column.offers) {        const section = document.createElement('section');
         section.className = 'shop-modal__column';
 
         const title = document.createElement('h4');
         title.textContent = this.offerLabel(offer);
+
+        const iconSrc = this.offerIcon(offer);
+        if (iconSrc) {
+          const icon = document.createElement('img');
+          icon.className = 'shop-modal__icon';
+          icon.src = iconSrc;
+          icon.alt = title.textContent;
+          // 图标缺失时整块移除，商品卡退回原有纯文字表现。
+          icon.addEventListener('error', () => icon.remove());
+          section.appendChild(icon);
+        }
+
         section.appendChild(title);
 
         if (offer.category) {
@@ -129,6 +172,9 @@ export class ShopModal {
           : owned
             ? this.texts['overlay.shop.owned']
             : formatText(this.texts, 'overlay.shop.buy', { price: offer.price });
+        // 教程聚光灯目标：只给第一件商品挂名，引导玩家先买这一件。
+        if (offerIndex === 0) button.dataset.tutorialTarget = 'shop.buy';
+        offerIndex += 1;
         button.addEventListener('click', () => this.buy(column.id, offer.id));
         section.appendChild(button);
 
@@ -159,6 +205,8 @@ export class ShopModal {
       ?.offers.find((entry) => entry.id === offerId);
     const result = this.api.ctx.buyShopOffer(columnId, offerId);
     if (result.ok) {
+      // 上报 shop.bought：教程「购买第一件商品」步骤的推进条件（面板已换新，下一步目标不受影响）。
+      this.api.ctx.tutorial?.notify?.(TUTORIAL_EVENTS.SHOP_BOUGHT, { columnId, offerId });
       // 秘传书：不关闭商店，把当前面板切换成技能树，返回时回到商店。
       if (offer?.kind === 'upgradeSkill') {
         this.snapshot = result.snapshot;
@@ -216,5 +264,7 @@ export class ShopModal {
   destroy() {
     this.tomeModal?.destroy();
     this.tomeModal = null;
+    // 商店关闭：上报 shop.closed 供教程商店步骤推进（与 event.closed 同一接入点）。
+    this.api?.ctx?.tutorial?.notify?.(TUTORIAL_EVENTS.SHOP_CLOSED, {});
   }
 }

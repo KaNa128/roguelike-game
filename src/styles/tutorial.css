@@ -21,7 +21,7 @@
 .tutorial-mask {
   position: absolute;
   inset: 0;
-  background: rgba(8, 6, 5, 0.72);
+  background: rgba(8, 6, 5, 0.32);
   pointer-events: auto;
   opacity: 1;
   transition: opacity 160ms ease;
@@ -41,7 +41,14 @@
 
 .tutorial-blocker {
   position: absolute;
-  background: rgba(8, 6, 5, 0.72);
+  background: rgba(8, 6, 5, 0.32);
+  pointer-events: auto;
+}
+
+/* 挡板挖洞时框内无遮罩，这层只负责拦截点击，视觉完全透明。 */
+.tutorial-hit {
+  position: absolute;
+  background: transparent;
   pointer-events: auto;
 }
 
@@ -59,9 +66,29 @@
   transition: left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease;
 }
 
+/* 框内提亮：仅在整屏遮罩仍然生效（多目标 / 战斗）时用来抵消遮罩压暗。 */
+.tutorial-hole::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: rgba(240, 204, 140, 0.06);
+  backdrop-filter: brightness(1.5) saturate(1.1);
+}
+
+/* 挡板挖洞模式：框内本来就没有遮罩，不能再提亮，否则会比无遮罩时更亮。 */
+.tutorial-layer--carve .tutorial-hole::after {
+  display: none;
+}
+
 .tutorial-bubble {
   position: absolute;
-  max-width: 280px;
+  width: 315px;
+  max-width: calc(100vw - 24px);
+  /* 文案变长时气泡会被撑高，限制在视口内避免上下溢出。 */
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
   padding: 14px 16px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
@@ -74,8 +101,10 @@
 
 .tutorial-bubble__text {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: 26px;
   line-height: 1.7;
+  /* 长文案在矮视口下也要能完整读，撑高时内部滚动而不是顶出屏幕。 */
+  word-break: break-word;
 }
 
 .tutorial-bubble__actions {
@@ -86,7 +115,7 @@
 
 .tutorial-bubble .scene-action {
   min-height: 44px;
-  font-size: 13px;
+  font-size: 25px;
   padding: 0 14px;
 }
 
@@ -98,13 +127,19 @@
   bottom: 12px;
   top: auto !important;
   transform: none !important;
+  width: auto;
   max-width: none;
 }
 
 .tutorial-bubble--center {
   position: fixed;
-  left: 50%;
-  top: 50%;
+  /* 居中态与卡片态会同时挂类，这里必须压过卡片的 left/right，否则宽度按整屏算、气泡被推到场外。 */
+  left: 50% !important;
+  right: auto;
+  top: 50% !important;
+  bottom: auto;
+  width: 315px;
+  max-width: calc(100vw - 24px);
   transform: translate(-50%, -50%) !important;
 }
 
@@ -125,7 +160,7 @@
 }
 
 .tutorial-dialog {
-  width: min(420px, 100%);
+  width: min(550px, 100%);
   padding: 24px;
   gap: 18px;
 }
@@ -157,7 +192,8 @@
   aspect-ratio: 16 / 9;
   border-radius: 8px;
   background: #000;
-  object-fit: cover;
+  /* 收尾弹窗轮播的是 BOSS 待机 GIF，用 contain 避免裁掉立绘。 */
+  object-fit: contain;
 }
 
 .tutorial-dialog__actions {
@@ -168,6 +204,9 @@
 
 .tutorial-dialog .scene-action {
   min-height: 44px;
+  /* 选项文案必须单行排开，不再因为按钮被压缩而折行。 */
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 @keyframes tutorial-fade-in {

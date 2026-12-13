@@ -455,7 +455,7 @@ result   = round1(effective)
 | `baseOrder` | string[2] | 战斗开始时两把普通武器的固定顺序 |
 | `currentOrder` | string[2] | 当前顺序，由队列推导 |
 | `specialOrder` | string[2] | 巨斧 / 弓箭，固定 |
-| `switchCooldownRemaining` | integer | 剩余可切换所需操作数 |
+| `switchCooldownRemaining` | integer | 剩余待冷却回合数（0 表示本回合可切换） |
 
 推导规则（唯一实现口径）：
 
@@ -466,7 +466,7 @@ for each switch 指令 in queue（按 seq 升序）:
 ```
 
 - 因此撤回切换指令后，面板**自动回退**，不额外存状态。
-- `switchCooldownRemaining` 只由**已执行**的切换操作改变，撤回不影响。
+- `switchCooldownRemaining` 只由**已执行的**切换操作写入（写入 `battle.config.json.switch.cooldownTurns`），撤回不影响；之后每个回合结束减 1，切换当回合不递减。
 - 每回合只能切换一次，由 `battleState.switchUsedThisTurn` 记录；切换执行时玩家杀气回满并解除归零锁定（不重置本回合已用的归零回满次数）。
 
 示例：
@@ -645,6 +645,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | `weaponId` | string \| null | 条件 | `scope = "weapon"` 必填 |
 | `bossId` | string \| null | 条件 | `scope = "boss"` 必填 |
 | `pattern` | string[] | 是 | 玩家为 `"normal"` / `"special"`；Boss 为 actionId |
+| `patternWeapons` | (string \| null)[] | 否 | 与 `pattern` 等长，逐位限定武器 id（`null` 不限），用于「巨斧-巨斧-巨斧」这类同 token 连招；同一段操作命中多条时武器限定连招优先，不叠加通用连招 |
 | `match.consecutive` | boolean | 是 | 是否要求连续 |
 | `match.interruptOn` | string[] | 是 | 断连操作类型，可为空数组（即不断连） |
 | `match.breakMode` | `"reset"` \| `"ignore"` | 是 | 断连后重置计数 / 忽略断连 |
@@ -701,12 +702,13 @@ for each switch 指令 in queue（按 seq 升序）:
 | `turn.mode` | `"alternate"` | 固定交替结算 |
 | `queue.structure` | `"lifo"` | 队列结构 |
 | `queue.undoCount` | integer | 每次撤回条数，固定 1 |
-| `switch.cooldownOps` | integer | 切换后需执行的操作数 |
-| `switch.cooldownAcrossTurns` | boolean | 冷却是否跨回合 |
+| `switch.cooldownTurns` | integer | 切换后需冷却的回合数（当前 2）：切换当回合不递减，之后每回合结束减 1 |
 | `specialUses.shared` | boolean | 固定 `true` |
 | `specialUses.initial` | integer | 特殊武器共享次数池初始值（当前 5，巨斧 / 弓箭共用） |
 | `specialUses.refill` | `"none"` | 战斗内不恢复 |
 | `itemBar.slotCount` | integer | 顶部道具栏槽数，存放商店购买的战斗消耗道具，按个数占格 |
+| `rewards.minionGoldPerEnemy` | integer | 小兵（普通战斗）节点胜利金币单价：本场敌人数 × 该值，当前 `30` |
+| `rewards.bossGoldByFloor.<floor>` | integer | Boss 节点胜利金币，按当前楼层取值，当前 `1 → 150`、`2 → 250`、`3 → 350` |
 | `player.maxHp` | number | 玩家血量上限，新开局 `RunState.maxHp` 的初值 |
 | `player.maxRage` | number | 玩家杀气上限，每回合回满 |
 | `player.defaultLoadout.normalWeapons` / `.specialWeapons` | string[2] | 新开局默认装备，必须是已存在武器且类别匹配 |
@@ -765,17 +767,17 @@ for each switch 指令 in queue（按 seq 升序）:
 7. `combo.pattern` 中玩家 token 只能是 `"normal"` / `"special"`；Boss token 必须是有效 actionId。
 8. `combo.weaponId` / `bossId` 在 `scope` 匹配时必须存在；`weaponId / bossId / unlock.id` 只校验非空字符串，`unlock.id` 的存在性本期不校验（升级树未落地）。
 9. 攻击的 `rageCost / damage / bossRageCut` 非负且最多 1 位小数；`effects.json` 只校验 `id` 唯一。
-10. `battle.config.json` 的 `turn / player / switch / queue / specialUses / combo / panel / display` 字段类型与固定值；`player.defaultLoadout` 两把普通 + 两把特殊武器必须存在且类别匹配。
+10. `battle.config.json` 的 `turn / player / switch / queue / specialUses / combo / panel / display / rewards` 字段类型与固定值；`player.defaultLoadout` 两把普通 + 两把特殊武器必须存在且类别匹配；`rewards.minionGoldPerEnemy` 为非负整数，`rewards.bossGoldByFloor` 必须为 `1 ~ map.floors` 每层提供非负整数。
 11. `panel` 的全部键位（`normalGroup / specialGroup / itemGroup / defendKey / switchKey / undoKey / submitKey`）非空且全局唯一；`specialGroup` 引用特殊武器，`itemGroup.itemId` 为 `null` 或已存在物品。
 12. `map.rows ≥ 3`；`map.floors ≥ 1`；`startType = "event"`；`bossType = "boss"`；`1 ≤ columns.min ≤ columns.max`。
 13. `map.nodeTypes[].id` 只能是 `battle / event / chest / shop / boss`，权重为非负整数且总和大于 0，必须包含 `battle`；`battleEnemies` 必须按楼层提供非空数组，`count` 为 1~3 的整数、权重为非负整数且每层总和大于 0。
 13.1 `bosses[].role` 只能是 `minion / boss`；`role = "boss"` 的数量必须不少于 `map.floors`，且至少存在 1 个 `role = "minion"`，否则无法保证每层 Boss 不重复。
-14. `events[].choices` 固定 3 项；`effects[].kind` 只能是 `gold / hp / skillPoint / enhanceCount / item`，`itemId` / `enhanceCategory` 引用必须存在。
-15. `chests[].gif` 与可选 `closedImage / openedImage` 均位于 `assets/chests/`；有 `openedImage` 时 `openDurationMs` 必须是正整数；`rewards` 使用与事件相同的 Effect 结构。
+14. `events[].choices` 固定 3 项；`effects[].kind` 只能是 `gold / hp / skillPoint / enhanceCount / item`，`itemId` / `enhanceCategory` 引用必须存在；`gold` 可用 `min / max / step` 区间替代固定 `value`，三者必须为非负 / ≥ 1 的整数且 `max ≥ min`。
+15. `chests[].gif` 与可选 `closedImage / openedImage` 均位于 `assets/chests/`；有 `openedImage` 时 `openDurationMs` 必须是正整数；`rewards` 使用与事件相同的 Effect 结构（`gold` 区间随机由 `RunController` 按注入 `Rng` 抽取）。
 16. `shop.columns[].offers` 非空；`price` / `refresh.baseCost` / `refresh.costStep` 为非负整数；商品 `kind` 必须与栏位匹配（`weapons → weapon`、`items → item`、`enhance → enhance`），`enhance.amount ≥ 1`。
 17. `skills` 有且仅有一个空前置的根节点且 `cost = 0`；`prerequisiteIds` 必须存在、无自引用且无环；`upgrades.enhancement.maxLevel ≥ 1` 且 `categories[].id` 只能是 `normalWeapon / specialWeapon`（药品升级本期不做）。
 18. `scenes.scenes` 非空且 id 唯一、`background` 位于 `assets/backgrounds/`（不限制 id 枚举，运行时只注册 `home / map / battle`）；`ui.texts` 必须是非空对象。
-19. `tutorial.json` 恰好 1 个教程且 `enabled = true`；`steps[].id` 唯一，`scene / placement` 属于枚举，`targets` 全部在教程目标白名单（含 `map.node.<固定图节点id>`、`battle.key.<面板键位>`、`inventory.*` 与 `battle.combo`），`textKey` 存在于 `ui.json.texts`，`advanceOn.event` 属于事件契约集合；`map` 与 `MapGenerator` 输出结构一致（rows/nodes 一一对应、nextIds 引用完整、battle 节点带 `enemies` 与 `bossId`）；`battleNodeId` 指向 `type = battle` 且有 `bossId` 的节点；`startEventId` 存在于 `events.json` 且选项恰 3 个；`bosses.json` 必须含 `tutorial_dummy`（`role = minion`、`tutorialOnly = true`、血量严格低于其它全部小兵）；`tutorialOnly` 为可选布尔，标记的敌人不进随机小兵池。
+19. `tutorial.json` 恰好 1 个教程且 `enabled = true`；`steps[].id` 唯一，`scene / placement` 属于枚举，`targets` 全部在教程目标白名单（含 `map.node.<固定图节点id>`、`battle.key.<面板键位>`、`inventory.*`、`skills.*` 与 `battle.combo`），`textKey` 存在于 `ui.json.texts`，`advanceOn.event` 属于事件契约集合；`map` 与 `MapGenerator` 输出结构一致（rows/nodes 一一对应、nextIds 引用完整、battle 节点带 `enemies` 与 `bossId`）；`battleNodeId` 指向 `type = battle` 且有 `bossId` 的节点；`startEventId` 存在于 `events.json` 且选项恰 3 个；`bosses.json` 必须含 `tutorial_dummy`（`role = minion`、`tutorialOnly = true`、血量严格低于其它全部小兵）；`tutorialOnly` 为可选布尔，标记的敌人不进随机小兵池。
 
 ## 9. 外层与全局系统契约
 
@@ -891,7 +893,8 @@ for each switch 指令 in queue（按 seq 升序）:
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `kind` | string | `gold` / `hp` / `skillPoint` / `enhanceCount` / `item` |
-| `value` | integer | 效果数值；`gold` / `skillPoint` 结果最低为 0，`hp` 结果最高为 `maxHp` |
+| `value` | integer | 效果数值；`gold` / `skillPoint` 结果最低为 0，`hp` 结果最高为 `maxHp`；与 `min / max / step` 二选一 |
+| `min` / `max` / `step` | integer | 仅 `gold`：区间随机，取值 `min` 起按 `step` 步进且不超过 `max`；由运行时注入的 `Rng` 抽取，写区间时不再写 `value` |
 | `itemId` | string | 仅 `item`，必须存在于 `items.json` |
 | `enhanceCategory` | string | 仅 `enhanceCount`，必须存在于 `upgrades.enhancement.categories` |
 
@@ -913,7 +916,7 @@ for each switch 指令 in queue（按 seq 升序）:
       "gif": "assets/chests/chest_open.gif",
       "openDurationMs": 960,
       "openedImage": "assets/chests/chest_opened.png",
-      "rewards": [{ "kind": "gold", "value": 25 }]
+      "rewards": [{ "kind": "gold", "min": 60, "max": 120, "step": 10 }]
     }
   ]
 }
@@ -927,7 +930,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | `gif` | string | 是 | `assets/chests/` 下的开箱 GIF，只播放一遍 |
 | `openDurationMs` | integer | 条件 | 有 `openedImage` 时必填，GIF 播放时长（毫秒） |
 | `openedImage` | string | 否 | `assets/chests/` 下的完全打开静帧，GIF 播完后替换显示 |
-| `rewards` | Effect[] | 是 | 固定奖励，全部生效 |
+| `rewards` | Effect[] | 是 | 固定奖励，全部生效；`gold` 可用 `min / max / step` 表示区间随机，按 `floorSeed + nodeId` 派生种子抽取 |
 
 运行时接口：
 
@@ -970,12 +973,16 @@ for each switch 指令 in queue（按 seq 升序）:
 | `offers[].weaponId` / `.itemId` | string | 条件 | 分别对应 `weapon` / `item` |
 | `offers[].mode` | string | 条件 | 仅 `item`：`inventory` 入背包 / `immediate` 购买即生效 / `bar` 进入顶部道具栏 |
 | `offers[].enhanceCategory` / `.amount` | string / integer | 条件 | 仅 `enhance`，`amount ≥ 1` |
+| `offers[].shopIcon` | string | 否 | 商品卡图标，必须位于 `assets/icons/` 下的相对路径（如 `assets/icons/shop/offer_michuan.png`）；缺失时按 `kind` 兜底，仍无图标则只显示文字 |
 
 **`items.json` 条目（药品 / 战斗消耗道具）**
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `id` / `name` | string | 是 | 唯一 id 与显示名 |
+| `icon` | string | 是 | 战斗界面与 HUD 道具栏使用的图标，必须位于 `assets/icons/` 下的相对路径（如 `assets/icons/items/item_ration.png`） |
+| `inventoryIcon` | string | 是 | 背包列表使用的图标，必须位于 `assets/icons/` 下的相对路径（如 `assets/icons/inventory/inv_item_ration.png`） |
+| `shopIcon` | string | 是 | 商店商品卡使用的图标，必须位于 `assets/icons/` 下的相对路径（如 `assets/icons/shop/offer_item_ration.png`） |
 | `heal` | number | 是 | 使用时回复气血，0 表示不回血 |
 | `enemyRageCut` | number | 否 | 顶部道具栏使用时立刻削减当前目标敌人杀气，默认 0 |
 | `desc` | string | 否 | 道具效果说明；无 `heal` / `enemyRageCut` 等结构化数值时由 HUD 悬停与菜单展示 |
@@ -1195,7 +1202,8 @@ for each switch 指令 in queue（按 seq 升序）:
       },
       "map": { "floor": 0, "seed": 0, "rows": [["t0_0"]], "nodes": [], "completedNodeIds": [] },
       "startEventId": "tutorial_intro",
-      "battleNodeId": "t1_0",
+      "battleNodeId": "t3_0",
+      "shopPrices": { "price": 0, "refreshCost": 0 },
       "steps": []
     }
   ]
@@ -1214,6 +1222,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | `map.nodes[].bossId` | string? | 否 | 仅教程固定图使用：指定该战斗节点进入的敌人；随机地图不预置该字段，由 `MapGenerator` 抽取 |
 | `startEventId` | string | 是 | 起点事件节点使用的事件 id，必须存在于 `events.json` 且选项恰 3 个 |
 | `battleNodeId` | string | 是 | 教学战斗节点 id，必须存在于 `map.nodes`、`type = battle` 且配置 `bossId` |
+| `shopPrices` | `{ price, refreshCost }`? | 否 | 教程商店独立价格：`tutorialSession` 内商品与刷新一律按此报价，与 `shop.json` 正式价格解耦；`price` 为 ≥ 0 的数字，`refreshCost` 为 ≥ 0 的整数 |
 | `steps` | TutorialStep[] | 是 | 步骤脚本，按数组顺序推进 |
 
 **TutorialStep**
@@ -1222,11 +1231,11 @@ for each switch 指令 in queue（按 seq 升序）:
 |---|---|---|
 | `id` | string | 步骤 id，教程内唯一 |
 | `scene` | `"map"` \| `"battle"` | 该步骤所处场景 |
-| `targets` | string[] | 高亮目标名（可多目标合并挖孔）；收尾步骤可为 `[]`；只允许 §7 白名单：`home.startButton`、`hud.*`、`map.nodeArea`、`map.node.start`、`map.node.<固定图节点id>`、`event.panel / choices / close / leave`、`inventory.panel / list / equipment / detail / combo / stats / close`、`settings.panel / close`、`battle.playerCard / playerBars / playerBuffs / playerSequence / intent / enemyCard / badges / panel`、`battle.key.<面板键位>`、`battle.switch / defend / undo / submit`、`battle.combo` |
+| `targets` | string[] | 高亮目标名（可多目标合并挖孔）；收尾步骤可为 `[]`；只允许 §7 白名单：`home.startButton`、`hud.*`、`map.nodeArea`、`map.node.start`、`map.node.<固定图节点id>`、`event.panel / choices / close / leave`、`chest.panel / open / take / close`、`shop.panel / buy / close`、`inventory.panel / list / equipment / detail / combo / stats / close`、`settings.panel / close`、`skills.panel / close`、`battle.playerCard / playerBars / playerBuffs / playerSequence / intent / enemyCard / enemyRage / badges / panel`、`battle.key.<面板键位>`、`battle.switch / defend / undo / submit`、`battle.combo` |
 | `textKey` | string | 气泡文案键，必须存在于 `ui.json.texts` |
 | `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"center"` | 气泡相对目标的方位；`center` 用于居中弹窗步骤 |
 | `allowTargetClick` | boolean | 是否只放行目标点击（需要玩家操作的步骤为 `true`） |
-| `advanceOn` | `{ event }` | 推进事件；事件名限于 §8 事件契约：`tutorial.started / next / skip / finished`、`scene.entered`、`event.opened / resolved / closed`、`inventory.opened / closed`、`settings.opened / closed`、`battle.entered / commandAdded / switchResolved / turnStarted / settlementCompleted` |
+| `advanceOn` | `{ event }` | 推进事件；事件名限于 §8 事件契约：`tutorial.started / next / skip / finished`、`scene.entered`、`event.opened / resolved / closed`、`chest.entered / opened / closed`、`shop.entered / bought / closed`、`inventory.opened / closed`、`settings.opened / closed`、`skills.opened / closed`、`battle.entered / commandAdded / switchResolved / turnStarted / settlementCompleted` |
 
 约束：
 

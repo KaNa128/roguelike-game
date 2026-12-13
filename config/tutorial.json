@@ -14,17 +14,18 @@
       "map": {
         "floor": 0,
         "seed": 0,
-        "rows": [["t0_0"], ["t1_0", "t1_1"], ["t2_0"]],
+        "rows": [["t0_0"], ["t1_0"], ["t2_0"], ["t3_0"]],
         "nodes": [
-          { "id": "t0_0", "row": 0, "col": 0, "type": "event", "nextIds": ["t1_0", "t1_1"] },
-          { "id": "t1_0", "row": 1, "col": 0, "type": "battle", "nextIds": ["t2_0"], "enemies": 1, "bossId": "tutorial_dummy" },
-          { "id": "t1_1", "row": 1, "col": 1, "type": "event", "nextIds": ["t2_0"] },
-          { "id": "t2_0", "row": 2, "col": 0, "type": "boss", "nextIds": [] }
+          { "id": "t0_0", "row": 0, "col": 0, "type": "event", "nextIds": ["t1_0"] },
+          { "id": "t1_0", "row": 1, "col": 0, "type": "chest", "nextIds": ["t2_0"] },
+          { "id": "t2_0", "row": 2, "col": 0, "type": "shop", "nextIds": ["t3_0"] },
+          { "id": "t3_0", "row": 3, "col": 0, "type": "battle", "nextIds": [], "enemies": 1, "bossId": "tutorial_dummy" }
         ],
         "completedNodeIds": []
       },
       "startEventId": "tutorial_intro",
-      "battleNodeId": "t1_0",
+      "battleNodeId": "t3_0",
+      "shopPrices": { "price": 0, "refreshCost": 0 },
       "steps": [
         {
           "id": "map_hud_intro",
@@ -99,6 +100,42 @@
           "advanceOn": { "event": "inventory.closed" }
         },
         {
+          "id": "hud_skills_avatar",
+          "scene": "map",
+          "targets": ["hud.avatar"],
+          "textKey": "tutorial.skills.open",
+          "placement": "bottom",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "skills.opened" }
+        },
+        {
+          "id": "skills_panel",
+          "scene": "map",
+          "targets": ["skills.panel"],
+          "textKey": "tutorial.skills.panel",
+          "placement": "center",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "skills_points",
+          "scene": "map",
+          "targets": ["skills.panel"],
+          "textKey": "tutorial.skills.points",
+          "placement": "center",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "skills_close",
+          "scene": "map",
+          "targets": ["skills.close"],
+          "textKey": "tutorial.skills.close",
+          "placement": "bottom",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "skills.closed" }
+        },
+        {
           "id": "hud_hp_rage",
           "scene": "map",
           "targets": ["hud.hp", "hud.rage"],
@@ -110,7 +147,7 @@
         {
           "id": "hud_gold_enhance",
           "scene": "map",
-          "targets": ["hud.gold", "hud.enhanceNormal", "hud.enhanceSpecial", "hud.enhanceItem"],
+          "targets": ["hud.gold", "hud.enhanceNormal", "hud.enhanceSpecial"],
           "textKey": "tutorial.hud.goldEnhance",
           "placement": "bottom",
           "allowTargetClick": false,
@@ -130,7 +167,7 @@
           "scene": "map",
           "targets": ["settings.panel"],
           "textKey": "tutorial.settings.panel",
-          "placement": "center",
+          "placement": "right",
           "allowTargetClick": false,
           "advanceOn": { "event": "tutorial.next" }
         },
@@ -139,7 +176,7 @@
           "scene": "map",
           "targets": ["settings.close"],
           "textKey": "tutorial.settings.close",
-          "placement": "bottom",
+          "placement": "right",
           "allowTargetClick": true,
           "advanceOn": { "event": "settings.closed" }
         },
@@ -182,61 +219,70 @@
         {
           "id": "event_close",
           "scene": "map",
-          "targets": ["event.close", "event.leave"],
+          "targets": ["event.leave"],
           "textKey": "tutorial.event.close",
-          "placement": "top",
+          "placement": "right",
           "allowTargetClick": true,
           "advanceOn": { "event": "event.closed" }
         },
         {
-          "id": "map_route_detail",
+          "id": "map_chest_node",
           "scene": "map",
-          "targets": ["map.nodeArea"],
-          "textKey": "tutorial.map.routeDetail",
-          "placement": "top",
-          "allowTargetClick": false,
-          "advanceOn": { "event": "tutorial.next" }
+          "targets": ["map.node.t1_0"],
+          "textKey": "tutorial.map.chestNode",
+          "placement": "right",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "chest.entered" }
         },
         {
-          "id": "map_battle_reward",
+          "id": "chest_open",
           "scene": "map",
-          "targets": ["map.nodeArea"],
-          "textKey": "tutorial.map.battleReward",
-          "placement": "top",
-          "allowTargetClick": false,
-          "advanceOn": { "event": "tutorial.next" }
+          "targets": ["chest.open"],
+          "textKey": "tutorial.chest.open",
+          "placement": "right",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "chest.opened" }
         },
         {
-          "id": "map_node_rewards",
+          "id": "chest_take",
           "scene": "map",
-          "targets": ["map.nodeArea"],
-          "textKey": "tutorial.map.nodeRewards",
-          "placement": "top",
-          "allowTargetClick": false,
-          "advanceOn": { "event": "tutorial.next" }
+          "targets": ["chest.take"],
+          "textKey": "tutorial.chest.take",
+          "placement": "right",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "chest.closed" }
         },
         {
-          "id": "map_floor_rule",
+          "id": "map_shop_node",
           "scene": "map",
           "targets": ["map.node.t2_0"],
-          "textKey": "tutorial.map.floorRule",
-          "placement": "left",
-          "allowTargetClick": false,
-          "advanceOn": { "event": "tutorial.next" }
+          "textKey": "tutorial.map.shopNode",
+          "placement": "right",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "shop.entered" }
         },
         {
-          "id": "map_final_boss",
+          "id": "shop_buy",
           "scene": "map",
-          "targets": ["map.node.t2_0"],
-          "textKey": "tutorial.map.finalBoss",
-          "placement": "left",
-          "allowTargetClick": false,
-          "advanceOn": { "event": "tutorial.next" }
+          "targets": ["shop.buy"],
+          "textKey": "tutorial.shop.buy",
+          "placement": "top",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "shop.bought" }
+        },
+        {
+          "id": "shop_close",
+          "scene": "map",
+          "targets": ["shop.close"],
+          "textKey": "tutorial.shop.close",
+          "placement": "bottom",
+          "allowTargetClick": true,
+          "advanceOn": { "event": "shop.closed" }
         },
         {
           "id": "map_battle_node",
           "scene": "map",
-          "targets": ["map.node.t1_0"],
+          "targets": ["map.node.t3_0"],
           "textKey": "tutorial.map.battleNode",
           "placement": "right",
           "allowTargetClick": true,
@@ -257,6 +303,15 @@
           "targets": ["battle.playerBars"],
           "textKey": "tutorial.battle.playerBars",
           "placement": "top",
+          "allowTargetClick": false,
+          "advanceOn": { "event": "tutorial.next" }
+        },
+        {
+          "id": "battle_enemy_rage",
+          "scene": "battle",
+          "targets": ["battle.enemyRage"],
+          "textKey": "tutorial.battle.enemyRage",
+          "placement": "left",
           "allowTargetClick": false,
           "advanceOn": { "event": "tutorial.next" }
         },
