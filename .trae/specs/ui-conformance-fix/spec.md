@@ -119,7 +119,7 @@ export function attachTooltip(el, getContent)
 // getContent: () => string | null；按 "\n" 拆行渲染纯文本
 ```
 
-- 单例浮层 `.tooltip` 挂到 `document.body`，`position: fixed`，`pointer-events: none`，`z-index: 60`。
+- 单例浮层 `.tooltip` 挂到 `document.body`，`position: fixed`，`pointer-events: none`，`z-index: 90`。
 - 事件：`mouseenter / mouseleave`、`focus / blur`。
 - 定位：元素矩形上方 `8px`，越界改为下方；左右夹取在视口内。
 
@@ -166,7 +166,7 @@ render(items) // item: { seq, opId, glyph, tone, tooltip }
 | `label.buffs` | 状态 |
 | `label.noBuff` | 暂无 Buff |
 | `tooltip.attackTitle` | `{weapon} · {attack}` |
-| `tooltip.bossTitle` | `Boss · {name}` |
+| `tooltip.bossTitle` | `{boss} · {name}` |
 | `tooltip.itemTitle` | `{name}` |
 | `tooltip.damage` | `伤害 {value}` |
 | `tooltip.rageCost` | `耗气 {value}` |
@@ -174,7 +174,7 @@ render(items) // item: { seq, opId, glyph, tone, tooltip }
 | `tooltip.playerRageCut` | `削我杀气 {value}` |
 | `tooltip.specialUse` | 消耗特殊次数 |
 | `tooltip.heal` | `回复 {value}` |
-| `tooltip.defend` | 格挡配对操作 |
+| `tooltip.defend` | `获得 5 点格挡值，受到伤害时优先扣除` |
 | `tooltip.switch` | 切换手持武器 |
 | `tooltip.buffEmpty` | 本场暂无 Buff |
 | `tooltip.buffRemaining` | `剩余 {n} 回合` |
@@ -271,7 +271,7 @@ render(items) // item: { seq, opId, glyph, tone, tooltip }
 5. 玩家与 Boss 杀气条下方各出现“状态 / 暂无 Buff”横向占位区；悬停占位出现提示浮层。
 6. 悬停玩家攻击方块：显示名称、伤害、耗气、削敌杀气；悬停 Boss 意图方块：显示名称、伤害、削我杀气。
 7. 出招结算时当前操作方块闪烁，其余停止闪烁。
-8. 打开 `http://localhost:5173/tests/index.html`，28 条用例全绿（原 27 条 + 新增 1 条）。
+8. 打开 `http://localhost:5173/tests/index.html`，全部用例全绿（当前 92 条，本 spec 新增 1 条面板手持用例）。
 9. 窄屏 375px 无横向滚动。
 
 ## Out of Scope

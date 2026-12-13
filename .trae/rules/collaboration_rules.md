@@ -15,17 +15,17 @@
 
 | 成员 | 独占写入 | 只读依赖 |
 |---|---|---|
-| 1 号位（战斗） | `src/game/`；`src/scenes/BattleScene.js`；战斗表现 `src/ui/` 下的 `BattleView.js`、`SequenceBar.js`、`ActionPanel.js`、`StatusBars.js`、`BuffBar.js`、`FeedbackLayer.js`、`Tooltip.js`、`InventoryView.js`、`bridge/`、`anim/`；`src/styles/battle.css`；`src/state/BattleState.js`；`assets/gifs/player/`、`assets/gifs/bosses/`；`tests/` 中的 `engine / combo / rage / panel / turn-order` 用例；`.trae/rules/combat_rules.md` | 战斗数值 `config/`、`SCHEMA.md`、`RunState` 快照、`RunController` 接口 |
-| 2 号位（外围场景与地图） | `src/meta/`；`src/scenes/`（除 `BattleScene.js`，含 `overlays/`）；`src/ui/hud/`、`src/ui/modals/`、`src/ui/map/`；`src/styles/`（除 `battle.css`）；`src/state/RunState.js`、`src/state/SaveManager.js`；`src/data/`；`src/main.js`；`index.html`；`assets/{backgrounds,ui,skills,icons,audio}/`；`tests/runner.js`、`tests/index.html` 与 meta / UI 用例；`AGENTS.md`、`PROJECT-STRUCTURE.md`、`.trae/rules/project_rules.md`、`.trae/rules/collaboration_rules.md` | `BattleModule`、`BattleState` 快照、`config/`、`SCHEMA.md` |
-| 3 号位（节点内容） | `config/events.json`、`config/chests.json`、`config/shop.json`、`config/items.json`；`assets/events/`、`assets/chests/` | `SCHEMA.md`、`.trae/rules/data_rules.md`、`src/meta/` 的结算与快照接口、`config/ui.json` |
-| 4 号位（数据与数值） | `config/` 其余文件（`battle.config.json`、`weapons.json`、`combos.json`、`bosses.json`、`effects.json`、`upgrades.json`、`map.json`、`scenes.json`、`skills.json`、`ui.json`、`tutorial.json`）；`src/tutorial/`；`src/ui/tutorial/`；`src/styles/tutorial.css`；`SCHEMA.md`；`.trae/rules/data_rules.md`；`tests/` 的 `config-validation` 与 `tests/data/` | `src/` 全部（只读，教程目录除外） |
+| 1 号位（战斗） | `src/game/`；`src/scenes/BattleScene.js`；战斗表现 `src/ui/` 下的 `BattleView.js`、`SequenceBar.js`、`ActionPanel.js`、`StatusBars.js`、`BuffBar.js`、`FeedbackLayer.js`、`Tooltip.js`、`InventoryView.js`、`bridge/`、`anim/`；`src/styles/battle.css`；`src/state/BattleState.js`；`assets/角色/`、`assets/敌人/`；`tests/` 中的 `engine / combo / rage / panel / turn-order` 用例；`.trae/rules/combat_rules.md` | 战斗数值 `config/`、`SCHEMA.md`、`RunState` 快照、`RunController` 接口 |
+| 2 号位（外围场景与地图） | `src/meta/`；`src/scenes/`（除 `BattleScene.js`，含 `overlays/`）；`src/ui/hud/`、`src/ui/modals/`、`src/ui/map/`；`src/styles/`（除 `battle.css`）；`src/state/RunState.js`、`src/state/SaveManager.js`；`src/data/`；`src/utils/`；`src/main.js`；`index.html`；`assets/{backgrounds,icons,fx,videos}/`；`tests/runner.js`、`tests/index.html` 与 meta / UI 用例；`AGENTS.md`、`PROJECT-STRUCTURE.md`、`.trae/rules/project_rules.md`、`.trae/rules/collaboration_rules.md` | `BattleModule`、`BattleState` 快照、`config/`、`SCHEMA.md` |
+| 3 号位（节点内容） | `config/events.json`、`config/chests.json`、`config/shop.json`、`config/items.json`；`assets/events/`、`assets/chests/`、`assets/事件/` | `SCHEMA.md`、`.trae/rules/data_rules.md`、`src/meta/` 的结算与快照接口、`config/ui.json` |
+| 4 号位（数据与数值） | `config/` 其余文件（`battle.config.json`、`weapons.json`、`combos.json`、`bosses.json`、`effects.json`、`upgrades.json`、`map.json`、`scenes.json`、`skills.json`、`ui.json`、`tutorial.json`）；`src/tutorial/`；`src/ui/tutorial/`；`src/styles/tutorial.css`；`SCHEMA.md`；`.trae/rules/data_rules.md`；`tests/` 的 `config-validation`、`tutorial` 与 `tests/data/` | `src/` 全部（只读，教程目录除外） |
 
 补充说明：
 
-- **同目录文件级拆分**：`src/scenes/` 只有 `BattleScene.js` 归 1 号位，`SceneShell.js`、`HomeScene.js`、`MapScene.js`、`overlays/` 归 2 号位；`src/styles/` 只有 `battle.css` 归 1 号位；`src/ui/` 只有上表列出的战斗组件归 1 号位。
+- **同目录文件级拆分**：`src/scenes/` 只有 `BattleScene.js` 归 1 号位，`SceneShell.js`、`HomeScene.js`、`MapScene.js`、`overlays/` 归 2 号位；`src/styles/` 只有 `battle.css` 归 1 号位（`tutorial.css` 归 4 号位）；`src/ui/` 只有上表列出的战斗组件归 1 号位，`hud/`、`modals/`、`map/` 归 2 号位，`tutorial/` 归 4 号位。
 - **状态文件拆分**：`BattleState.js` 归 1 号位；`RunState.js`、`SaveManager.js` 归 2 号位。`RunState` 结构变更需 1 号位与 4 号位确认。
-- `tests/` 现状为平铺：`engine / combo / rage / panel / turn-order` 归 1 号位维护，`config-validation` 归 4 号位维护，`runner.js` 与 `index.html` 归 2 号位维护。后续拆分二级目录时，`tests/game/` → 1 号，`tests/meta/` 与 `tests/ui/` → 2 号，`tests/data/` → 4 号；不得改他人用例。
-- `assets/` 按用途拆分：玩家 / Boss 战斗 GIF 归 1 号位；背景、HUD、技能、图标、音频归 2 号位；事件与宝箱配图归 3 号位。事件 / 宝箱路径由 3 号位在自己负责的 JSON 中登记，其余路径由 4 号位登记，其他位只引用。
+- `tests/` 现状为平铺：`engine / combo / rage / panel / turn-order` 归 1 号位维护，`config-validation` 与 `tutorial` 归 4 号位维护，`events / map / shop` 与 `runner.js`、`index.html` 归 2 号位维护。后续拆分二级目录时，`tests/game/` → 1 号，`tests/meta/` 与 `tests/ui/` → 2 号，`tests/data/` → 4 号；不得改他人用例。
+- `assets/` 按用途拆分：玩家 / 敌人战斗 GIF 归 1 号位（`assets/角色/`、`assets/敌人/`）；背景、图标、特效、视频归 2 号位；事件与宝箱配图归 3 号位。事件 / 宝箱路径由 3 号位在自己负责的 JSON 中登记，其余路径由 4 号位登记，其他位只引用。
 - `config/ui.json` 由 4 号位独占；2 号位与 3 号位需要新文案键时提交需求，由 4 号位落盘。
 - `config/events.json`、`chests.json`、`shop.json`、`items.json` 的**结构、id 与文案**由 3 号位落盘；其中的**数值字段**由 4 号位定稿。3 号位新建道具 / 商品条目时允许填写临时数值，但必须在 PR 中标注“临时数值”，由 4 号位在数值 PR 中替换。
 - 根目录的 `AGENTS.md`、`PROJECT-STRUCTURE.md` 以及 `project_rules.md`、`collaboration_rules.md` 由 2 号位维护；`SCHEMA.md`、`data_rules.md` 由 4 号位维护。

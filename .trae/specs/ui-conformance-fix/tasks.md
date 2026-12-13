@@ -78,11 +78,11 @@ test('切换后 2.x 绑定第二把武器，撤回后恢复', async () => {
 });
 ```
 
-- [x] 6.2 运行 `tests/index.html`，原 27 条 + 新增 1 条全绿
+- [x] 6.2 运行 `tests/index.html`，全量用例全绿（当前 92 条，含本 spec 新增 1 条）
 - [x] 6.3 浏览器手测 spec 的 9 步验证
 - [x] 6.4 自查：无硬编码业务数值、`src/game/` 无 DOM / 无 ui import
 
-**验收**：测试页 28 条全绿；三处 UI 行为符合 `combat_rules.md`。
+**验收**：测试页全绿（当前 92 条）；三处 UI 行为符合 `combat_rules.md`。
 
 # Task Dependencies
 

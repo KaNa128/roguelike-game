@@ -6,10 +6,10 @@
 
 ## What Changes
 
-- 新增 7 个配置文件：`battle.config.json`、`weapons.json`、`bosses.json`、`combos.json`、`effects.json`、`items.json`、`ui.json`
+- 新增 7 个配置文件：`battle.config.json`、`weapons.json`、`bosses.json`、`combos.json`、`effects.json`、`items.json`、`ui.json`（后续批次已扩展到当前 15 个，见 `data_rules.md` §1）
 - 新增配置加载与校验（只校验实际存在的文件）
 - 新增纯逻辑战斗核心：回合状态机、指令队列、杀气、防御、连招、Boss AI、交替结算
-- 新增最简可玩界面：血/杀气条、序列与意图、10 个操作按钮、置灰、撤回、切换
+- 新增最简可玩界面：血/杀气条、序列与意图、按面板配置渲染的操作按钮、置灰、撤回、切换
 - 新增基础演出：行动高亮、受击白闪、数值过渡
 - **不包含**：升级树、铸魂、饰品、掉落、无尽层数、IndexedDB 存档、背包、多 Boss、正式美术
 
@@ -61,13 +61,13 @@
 - **WHEN** 撤回唯一的切换指令
 - **THEN** 面板立即回到 `baseOrder` 顺序
 
-### Requirement: 杀气与防御
+### Requirement: 杀气与格挡
 
-系统 SHALL 实现玩家杀气 ≤ 0 跳过当前操作并每回合回满一次、Boss 损耗保留与破防；格挡配对操作时受到的伤害减半（系数取 `battle.config.json.defense.damageScale`）、Boss 削减减半（0.5 / 1.0）并反弹原值（1.0 / 2.0）。
+系统 SHALL 实现玩家杀气 ≤ 0 跳过当前操作并每回合回满一次、Boss 损耗保留与破防；格挡为独立格挡值（不再有配对减半与反弹）：玩家每回合 5 次、每次 5 点，受到伤害优先扣盾再扣血；Boss 通过意图中的格挡动作获得 5 点格挡值（上限取 `bosses.json.maxBlock`）。
 
 #### Scenario: 格挡普攻
-- **WHEN** 玩家对 Boss 普攻执行格挡
-- **THEN** 玩家受到 3.0 伤害（6 × 0.5）、杀气 -0.5，Boss 杀气 -1.0
+- **WHEN** Boss 普攻造成 6 点伤害且玩家已有 5 点格挡值
+- **THEN** 格挡值吸收 5 点，玩家实际扣 1 点血、杀气 -1.0
 
 #### Scenario: 显示精度
 - **WHEN** 渲染任何数值
@@ -78,8 +78,8 @@
 系统 SHALL 支持配置化 pattern 与断连；基础连招为 `普攻 → 特殊 → 普攻`，额外削 4 杀气、伤害 ×1.1。
 
 #### Scenario: 断连
-- **WHEN** 序列中插入 `防御 / 药品 / 切换`
-- **THEN** 连招重置，不触发
+- **WHEN** 序列中插入 `防御 / 切换`
+- **THEN** 连招重置，不触发（药品为即时使用，不进入序列）
 
 #### Scenario: 不断连预留
 - **WHEN** `interruptOn` 配置为空数组
@@ -87,7 +87,7 @@
 
 ### Requirement: Boss AI
 
-系统 SHALL 按阶段权重生成 2~3 条意图：HP > 50 为 70/30，HP ≤ 50 为 40/60。
+系统 SHALL 按 `bosses.json` 的阶段配置生成 2~3 条意图：阶段由 `phases[].hpRange` 决定，抽取由 `actionWeights` 决定（`boss_01` 为 51~100 权重 60/25/15、0~50 权重 40/50/10）。
 
 #### Scenario: 阶段边界
 - **WHEN** 回合开始时 Boss 血量为 50
@@ -95,7 +95,7 @@
 
 ### Requirement: 最简 UI
 
-系统 SHALL 渲染左右布局、血/杀气条、序列与意图、10 个操作按钮（`1.1~4.2` + 格挡 + 切换）与撤回，并实现行动高亮、受击白闪。
+系统 SHALL 渲染左右布局、血/杀气条、序列与意图、按 `battle.config.json.panel` 渲染的操作区（当前手持一对普通武器 `1.x / 2.x`、`3.1 / 3.2`、`4.1 / 4.2`、格挡、切换、撤回、提交）与置灰，并实现行动高亮、受击白闪。
 
 #### Scenario: 置灰
 - **WHEN** 杀气不足或特殊次数耗尽

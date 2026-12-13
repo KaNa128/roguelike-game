@@ -45,14 +45,14 @@
 - `map.nodeTypes[].id` 必须属于 `battle / event / chest / shop / boss`；权重为非负整数且总和大于 0，必须包含 `battle`。
 - `map.floors` 为整局固定层数；每层顶部 Boss 由 `role = "boss"` 池按本局种子洗牌取用，三层不重复；最后一层 Boss 完成后整局通关，不再升层。
 - `map.battleEnemies[]` 按楼层分组（下标 `floor - 1`）定义普通战斗节点敌人数量权重：第 1 层固定 1 人，第 2 层 1~2 人，第 3 层 1~3 人；敌人 id 从 `role = "minion"` 池随机。
-- `events[].choices[].effects[]` 使用 `{ kind, value, itemId?, enhanceCategory? }`；`kind` 只能是 `gold / hp / skillPoint / enhanceCount / item`，`itemId` / `enhanceCategory` 必须存在；选项数量固定为 3，`image` 必须在 `assets/events/` 下。
+- `events[].choices[].effects[]` 使用 `{ kind, value, itemId?, enhanceCategory? }`；`kind` 只能是 `gold / hp / skillPoint / enhanceCount / item`，`itemId` / `enhanceCategory` 必须存在；`gold` 允许改用 `min / max / step` 区间，运行时按注入 `Rng` 抽取；选项数量固定为 3，`image` 必须在 `assets/events/` 下。
 - `chests[].rewards[]` 使用与事件相同的 Effect 结构；`gif` 与可选 `closedImage / openedImage` 必须是 `assets/chests/` 下的相对路径；有 `openedImage` 时必须配置正整数 `openDurationMs`，GIF 播完一遍后切换为静帧。
 - `shop.columns[].offers[].weaponId` / `itemId` / `enhanceCategory` 必须存在；`kind` 必须与栏位匹配（`weapons → weapon`、`items → item / enhance / skillPoint / upgradeSkill / respec / maxRage / refreshVoucher`），每栏至少 1 个货架位（`offers` 或 `pool + slotCount`）。
 - `shop.columns[].pool[].limit` 为 ≥1 的整数，按单次商店会话计数；`item` 类 `mode` 只能是 `inventory / immediate / bar`。
 - `shop.columns[].refresh.baseCost` / `costStep` 为非负整数；刷新涨价规则由这两项表达，不写公式。
-- `skills[].prerequisiteIds` 必须存在且无环；必须存在且仅存在 1 个无前置的 `root` 节点，`branch` 只能是 `root / purple / cyan / red`。
+- `skills[].prerequisiteIds` 必须存在且无环；必须存在且仅存在 1 个无前置的 `root` 节点，`branch` 只能是 `root / red / cyan / white / gold / purple`。
 - `upgrades.enhancement.categories[].id` 只能是 `normalWeapon / specialWeapon`（药品升级本期不做）。
-- `tutorial.json`：`tutorials` 恰 1 个且 `enabled = true`；`startEventId` 必须存在于 `events.json` 且选项恰 3 个；`battleNodeId` 必须存在于其 `map.nodes`、`type = battle` 且节点 `bossId` 引用存在的敌人；`map` 结构必须与 `MapGenerator` 输出一致（rows/nodes 一一对应、`nextIds` 引用完整、battle 节点带 `enemies` 与 `bossId`）；`steps[].targets` 必须在教程目标白名单内，`textKey` 必须存在于 `ui.json.texts`，`advanceOn.event` 必须在教程事件契约集合内。
+- `tutorial.json`：`tutorials` 恰 1 个且 `enabled = true`；`startEventId` 必须存在于 `events.json` 且选项恰 3 个；`battleNodeId` 必须存在于其 `map.nodes`、`type = battle` 且节点 `bossId` 引用存在的敌人；`map` 结构必须与 `MapGenerator` 输出一致（rows/nodes 一一对应、`nextIds` 引用完整、battle 节点带 `enemies` 与 `bossId`）；可选 `shopPrices`（`{ price, refreshCost }`，教程商店独立价格，`price` 为非负数、`refreshCost` 为非负整数，与 `shop.json` 正式价格解耦）；`steps[].targets` 必须在教程目标白名单内，`textKey` 必须存在于 `ui.json.texts`，`advanceOn.event` 必须在教程事件契约集合内（含 `chest.entered / chest.opened / shop.entered / shop.bought`）。
 - `bosses[].tutorialOnly` 为可选布尔；`tutorialOnly = true` 的敌人（`tutorial_dummy`）不进随机小兵池（`MapGenerator` / `RunController` 过滤），且血量必须严格低于其它全部小兵，保证教程一次结算可完成。
 - `Validator` 在启动时校验，失败即抛错并输出具体路径。
 
@@ -101,19 +101,21 @@
 | `maxHp` | number | 血量上限 |
 | `gold` | integer | 金币，非负 |
 | `skillPoints` | integer | 可用技能点 |
+| `skillLevels` | object | 技能 id → 等级（≥ 1；`saveVersion` < 3 的 `unlockedSkillIds` 迁移为 1 级） |
 | `skillTomes` | integer | 秘传书存量；购买后未选择技能时保留，≥ 0 |
-| `unlockedSkillIds` | string[] | 已点亮技能节点 |
 | `normalWeapons` | string[2] | 两把普通武器 |
 | `specialWeapons` | string[2] | 巨斧 / 弓箭 |
 | `ownedWeaponIds` | string[] | 已拥有武器，用于商店去重 |
 | `items` | object | 药品 id → 剩余次数 |
+| `equippedItemIds` | (string \| null)[] | 药品槽 4.1 / 4.2，长度等于 `panel.itemGroup.length` |
 | `enhanceCounts` | object | `normalWeapon / specialWeapon` → 剩余强化次数（药品强化不做） |
 | `enhanceLevels` | object | 装备 id → 强化等级（0~30） |
+| `maxRageBonus` | number | 杀气上限加成（商店 `maxRage` 商品累计） |
 | `itemBar` | (string \| null)[] | 顶部道具栏，长度等于 `battle.config.json.itemBar.slotCount`；每格一个道具实例，同名道具可占多格 |
 
 约束：
 
-- `battleState`：`bossId`、`bossName`、`enemies[]`（每个敌人独立血量 / 杀气 / 阶段 / 破防）、`targetIndex`（玩家当前攻击目标）、`turn`、`phase`、`phaseId`、`scaling`、`player` 运行时、`specialUses`（特殊武器共享次数，每场 5 次、巨斧 / 弓箭共用）、`intent`（多敌人拼接的加长意图队列）、`panelOrder`、`specialOrder`、`switchCooldownRemaining`、`switchUsedThisTurn`、`buffs`（`player[] / boss[]`，元素含 `kind / value / remainingTurns`，`null` 表示整场持续）、`result`。
+- `battleState`：`enemies[]`（每个敌人独立血量 / 杀气 / 格挡 / 阶段 / 破防，含 `id`、`name`、`scaling`）、`targetIndex`（玩家当前攻击目标）、`turn`、`phase`、`phaseId`、`scaling`、`player` 运行时、`specialUses`（特殊武器共享次数，每场 5 次、巨斧 / 弓箭共用）、`intent`（多敌人拼接的加长意图队列）、`panelOrder`、`specialOrder`、`switchCooldownRemaining`、`switchUsedThisTurn`、`buffs`（`player[] / boss[]`，元素含 `kind / value / remainingTurns`，`null` 表示整场持续）、`result`。
 - 两棵树必须分离；`battleState` 可整体丢弃而不影响 `runState`。
 - 场景参数只用于当次跳转，不写入存档；场景结果由 `RunController` 合并进 `runState` 后再存档。
 - 每次场景切换由 `SceneManager.onChange` 写入 `lastScene` 并落盘：刷新后 `map` 直接回到路线图，`battle` 重打当前节点（战斗内部状态不落盘），`home` 停留首页；浮层与商店会话不恢复。
@@ -125,9 +127,9 @@
 ## 6. 存档迁移
 
 - 改变 `SaveRecord` 顶层结构必须提升 `saveVersion`，并写迁移函数补齐安全初始值（`0`、空数组、空对象）。
-- `player` 内新增可选字段可保持版本，由 `RunState.hydrate` 补默认值（`gold` / `skillPoints` / `unlockedSkillIds` / `ownedWeaponIds` / `enhanceCounts` / `enhanceLevels`）。
+- `player` 内新增可选字段可保持版本，由 `RunState.hydrate` 补默认值（`gold` / `skillPoints` / `skillLevels` / `skillTomes` / `ownedWeaponIds` / `enhanceCounts` / `enhanceLevels` / `equippedItemIds` / `itemBar` / `maxRageBonus`）。
 - 迁移只做结构补齐，不改变既有数值语义；无法识别的高版本存档直接拒绝读取，`main.js` 捕获后 `console.warn` 并按无存档启动，不覆盖原存档。
-- 删除或重命名 `player` 字段必须同时提升 `schemaVersion`，并同步更新 `SCHEMA.md`。
+- 删除或重命名 `player` 字段必须提升 `saveVersion` 并写迁移函数（当前迁移链 v1→v3，`unlockedSkillIds` 已改为 `skillLevels`），无法自动迁移时才提升 `schemaVersion` 并同步更新 `SCHEMA.md`。
 - 战斗失败或主动放弃：删除存档并重置 `RunState`，不得留下半局残留。
 
 ## 7. 禁止事项
