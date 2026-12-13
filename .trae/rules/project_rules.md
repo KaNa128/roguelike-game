@@ -34,10 +34,12 @@ meta           ✗→ ui / scenes（场景工厂与渲染宿主由 main.js 注�
 - `src/scenes/`：只有 `SceneShell` 与 `HomeScene / MapScene / BattleScene`；场景内不放事件、宝箱、商店、背包、技能树、设置的实现。
 - `src/scenes/overlays/`：`OverlayManager` 与六个浮层容器（`inventory / event / chest / shop / skills / settings`），只负责挂载、焦点、开关与意图转发，不计算数值。
 - `src/game/`：纯战斗逻辑，可脱离浏览器单测；禁止 import `ui/`、`scenes/`、`meta/`，禁止访问 DOM。
-- `src/ui/`：只读状态快照、只发玩家意图；包含战斗组件、`hud/`、`modals/`；战斗唯一双向桥是 `ui/bridge/BattlePresenter.js`。
+- `src/ui/`：只读状态快照、只发玩家意图；包含战斗组件、`hud/`、`modals/`、`map/`、`tutorial/`；战斗唯一双向桥是 `ui/bridge/BattlePresenter.js`。
+- `src/tutorial/`：教程状态机与事件契约（`TutorialManager`、`tutorialEvents`），不访问 DOM，UI 由 `src/ui/tutorial/` 渲染。
 - `src/state/`：`RunState`（局内持久化状态）、`BattleState`（单场战斗）、`SaveManager`（IndexedDB）。
 - `src/data/`：`ConfigLoader`（fetch + 深冻结）、`Validator`（启动即校验）。
 - `src/main.js`：组合根，唯一同时 import data / state / meta / scenes / ui / game 的位置。
+- `src/utils/`：通用工具（`math` / `deepClone` / `EventBus`），各层只读复用，不放业务逻辑。
 - `config/`：纯数据、只读；不得写入表达式、函数或任何逻辑。
 - 属性汇总（血量上限、杀气上限、攻击力等）由 `src/meta/` 计算，UI 只读快照，不得自行推导。
 
@@ -56,7 +58,7 @@ meta           ✗→ ui / scenes（场景工厂与渲染宿主由 main.js 注�
 ### 4.2 战斗门面
 
 - 唯一对外门面 `BattleModule`：
-  - `start({ bossId, scaling, playerSavedData })`
+  - `start({ bossId, bossIds, scaling, playerSavedData })`（`bossIds` 优先，多敌人按数组顺序从左到右站位）
   - `onResult(cb)`，输出 `{ result, playerSavedData, drops, battleLog }`
   - `abort()`
 - 外部不得直接调用 `BattleEngine`、`BossAI` 等内部模块；`BattleScene` 只通过 `BattleModule` 接入战斗。
@@ -89,7 +91,7 @@ meta           ✗→ ui / scenes（场景工厂与渲染宿主由 main.js 注�
 ### 4.4 HUD
 
 - HUD 仅指顶部栏，除 `home` 外所有场景显示（含 `battle`）。
-- 从左到右固定顺序：背包按钮、人物头像（打开技能树）、血量条、杀气条、道具栏、金币、普通武器强化次数、特殊武器强化次数、设置齿轮。
+- 从左到右固定顺序：背包按钮、人物头像（打开技能树）、血量条、杀气条、道具栏、金币、普通武器强化次数、特殊武器强化次数、教程按钮、设置齿轮。
 - 道具栏：槽位数来自 `battle.config.json.itemBar.slotCount`（当前 3 格），存放商店购买的战斗消耗道具；每格放 1 个道具实例（按个数占格，不叠次数），栏满时购买失败；战斗中仅在玩家排布阶段点击立即使用，用后空出该格，后续可再存入。
 - 药品槽 4.1 / 4.2：装备背包内非「立即生效」的药品；排布阶段点击立即使用并消耗 1 次，与道具栏一样不进入操作队列。
 - 数据全部来自 `ctx.getHudSnapshot()`；HUD 不自行计算任何数值。
@@ -124,7 +126,7 @@ meta           ✗→ ui / scenes（场景工厂与渲染宿主由 main.js 注�
 - 所有数值、文案、权重、动画时长来自 `config/*.json`，代码中禁止硬编码业务数值（0/1 等边界值除外）。
 - 新机制先加配置字段，再写逻辑。
 - 配置缺失或引用断裂时启动即报错，不静默兜底。
-- 金币目前只由事件与宝箱产出；战斗胜利只给技能点（普通 +1 / Boss +3）。唯一消耗途径是商店购买与刷新。
+- 金币由战斗胜利（`battle.config.json.rewards`：小兵按本场敌人数、Boss 按楼层固定值）、事件与宝箱产出；战斗胜利同时给技能点（普通 +1 / Boss +3）。唯一消耗途径是商店购买与刷新。
 
 ## 6. 表现层约定
 

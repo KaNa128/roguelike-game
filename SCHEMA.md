@@ -18,7 +18,7 @@
 | 百分比 | 一律写小数（`0.08` 表示 8%），禁止写 `"8%"` |
 | 权重 | 非负整数，同一列表内相对比例，不要求和为 100 |
 | 时间 | 毫秒整数（`animDurationMs`、`hitAtMs`） |
-| 路径 | 相对项目根，正斜杠，如 `assets/gifs/player/player_idle_alpha.gif` |
+| 路径 | 相对项目根，正斜杠，如 `assets/角色/单手剑/待机.gif` |
 | 未知字段 | 当前不校验；类型错误与引用断裂报错并终止启动 |
 
 ## 2. `weapons.json`
@@ -39,7 +39,7 @@
 | `id` | string | 是 | 唯一 id，如 `sword_single` |
 | `name` | string | 是 | 显示名，取 `ui.json` 同 key 文案 |
 | `category` | `"normal"` \| `"special"` | 是 | 普通武器 / 特殊武器 |
-| `enabled` | boolean | 否 | 默认 `true`；`false` 时不进入面板与校验引用 |
+| `enabled` | boolean | 否 | 默认 `true`；`false` 时不进入面板，但仍参与配置校验 |
 | `art` | ArtSet | 是 | 立绘与动画路径 |
 | `attacks` | object | 是 | 普通武器含 `normal` + `special`；特殊武器**仅含 `normal`** |
 | `upgradeTreeId` | string \| null | 否 | 预留：指向 `upgrades.json` 的树 id；升级树未落地，当前恒为 `null` |
@@ -85,9 +85,9 @@
       "category": "normal",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle_alpha.gif",
-        "attack": "assets/gifs/player/player_attack_alpha.gif",
-        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
+        "idle": "assets/角色/单手剑/待机.gif",
+        "attack": "assets/角色/单手剑/攻击.gif",
+        "hurt": "assets/角色/单手剑/受击.gif"
       },
       "attacks": {
         "normal": {
@@ -117,7 +117,7 @@
       },
       "upgradeTreeId": null,
       "soulForgeId": null,
-      "comboIds": ["combo_basic"]
+      "comboIds": ["combo_basic", "combo_triple_special"]
     },
     {
       "id": "two_hand_blade",
@@ -125,9 +125,9 @@
       "category": "normal",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle_alpha.gif",
-        "attack": "assets/gifs/player/player_attack_alpha.gif",
-        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
+        "idle": "assets/角色/双手剑/待机.gif",
+        "attack": "assets/角色/双手剑/攻击.gif",
+        "hurt": "assets/角色/双手剑/受击.gif"
       },
       "attacks": {
         "normal": {
@@ -157,7 +157,7 @@
       },
       "upgradeTreeId": null,
       "soulForgeId": null,
-      "comboIds": ["combo_basic"]
+      "comboIds": ["combo_basic", "combo_triple_special"]
     },
     {
       "id": "axe",
@@ -165,9 +165,9 @@
       "category": "special",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle_alpha.gif",
-        "attack": "assets/gifs/player/player_attack_alpha.gif",
-        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
+        "idle": "assets/角色/单手剑/待机.gif",
+        "attack": "assets/角色/巨斧/攻击.gif",
+        "hurt": "assets/角色/单手剑/受击.gif"
       },
       "attacks": {
         "normal": {
@@ -185,7 +185,7 @@
       },
       "upgradeTreeId": null,
       "soulForgeId": null,
-      "comboIds": []
+      "comboIds": ["combo_axe_triple"]
     },
     {
       "id": "bow",
@@ -193,9 +193,9 @@
       "category": "special",
       "enabled": true,
       "art": {
-        "idle": "assets/gifs/player/player_idle_alpha.gif",
-        "attack": "assets/gifs/player/player_attack_alpha.gif",
-        "hurt": "assets/gifs/player/player_hurt_alpha.gif"
+        "idle": "assets/角色/单手剑/待机.gif",
+        "attack": "assets/角色/弓箭/攻击.gif",
+        "hurt": "assets/角色/单手剑/受击.gif"
       },
       "attacks": {
         "normal": {
@@ -213,7 +213,7 @@
       },
       "upgradeTreeId": null,
       "soulForgeId": null,
-      "comboIds": []
+      "comboIds": ["combo_bow_pierce"]
     }
   ]
 }
@@ -307,8 +307,10 @@ result   = round1(effective)
     {
       "id": "boss_01",
       "name": "小兵 刀",
+      "role": "minion",
       "maxHp": 100,
       "maxRage": 30,
+      "maxBlock": 10,
       "art": {
         "idle": "assets/敌人/GIF/小兵/小兵 刀/待机.gif",
         "attack": "assets/敌人/GIF/小兵/小兵 刀/攻击.gif",
@@ -321,8 +323,9 @@ result   = round1(effective)
           "hpRange": { "min": 51, "max": 100 },
           "opsPerTurn": { "min": 2, "max": 3 },
           "actionWeights": [
-            { "actionId": "b_slash", "weight": 70 },
-            { "actionId": "b_heavy", "weight": 30 }
+            { "actionId": "b_slash", "weight": 60 },
+            { "actionId": "b_heavy", "weight": 25 },
+            { "actionId": "b_defend", "weight": 15 }
           ],
           "comboIds": []
         },
@@ -332,7 +335,8 @@ result   = round1(effective)
           "opsPerTurn": { "min": 2, "max": 3 },
           "actionWeights": [
             { "actionId": "b_slash", "weight": 40 },
-            { "actionId": "b_heavy", "weight": 60 }
+            { "actionId": "b_heavy", "weight": 50 },
+            { "actionId": "b_defend", "weight": 10 }
           ],
           "comboIds": ["combo_boss_double"]
         }
@@ -359,6 +363,17 @@ result   = round1(effective)
           "anim": "attack",
           "animDurationMs": 900,
           "hitAtMs": 450
+        },
+        {
+          "id": "b_defend",
+          "name": "格挡",
+          "opType": "defend",
+          "damage": 0,
+          "playerRageCut": 0,
+          "blockGain": 5,
+          "effects": [],
+          "anim": "idle",
+          "animDurationMs": 600
         }
       ],
       "scaling": { "hpPerFloor": 0.15, "damagePerFloor": 0.10, "ragePerFloor": 0.0 }
@@ -378,7 +393,7 @@ result   = round1(effective)
 |---|---|---|---|
 | `attack` | 武器攻击（`attackType` 区分 normal / special） | 普通武器是；特殊武器否 | 普通武器无；特殊武器受共享次数池限制 |
 | `defend` | 格挡 | 否 | 否 |
-| `switch` | 切换普通武器 | 否 | 受 2 操作冷却限制 |
+| `switch` | 切换普通武器 | 否 | 受 `switch.cooldownTurns` 回合冷却限制，且每回合只能切换一次 |
 
 > 药品（4.1 / 4.2）不再生成指令：排布阶段点击即时使用并生效，不进入操作队列、不可撤回、不影响连招。
 
@@ -468,6 +483,7 @@ for each switch 指令 in queue（按 seq 升序）:
 - 因此撤回切换指令后，面板**自动回退**，不额外存状态。
 - `switchCooldownRemaining` 只由**已执行的**切换操作写入（写入 `battle.config.json.switch.cooldownTurns`），撤回不影响；之后每个回合结束减 1，切换当回合不递减。
 - 每回合只能切换一次，由 `battleState.switchUsedThisTurn` 记录；切换执行时玩家杀气回满并解除归零锁定（不重置本回合已用的归零回满次数）。
+- 战斗快照 `panel.combos[]` 为四把已装备武器的可用连招摘要：`{ id, name, pattern, patternWeapons, damageMultiplier, extraBossRageCut }`；`patternWeapons` 与 `pattern` 等长（`null` 表示不限武器），供出招表按位显示武器名。
 
 示例：
 
@@ -677,6 +693,59 @@ for each switch 指令 in queue（按 seq 升序）:
       "unlock": { "type": "none", "id": null }
     },
     {
+      "id": "combo_triple_special",
+      "name": "三连特殊",
+      "owner": "player",
+      "scope": "global",
+      "weaponId": null,
+      "bossId": null,
+      "pattern": ["special", "special", "special"],
+      "match": {
+        "consecutive": true,
+        "interruptOn": ["defend", "switch"],
+        "breakMode": "reset"
+      },
+      "bonus": { "damageMultiplier": 1.5, "extraBossRageCut": 6 },
+      "applyTo": "patternLastOp",
+      "unlock": { "type": "none", "id": null }
+    },
+    {
+      "id": "combo_axe_triple",
+      "name": "巨斧三连",
+      "owner": "player",
+      "scope": "weapon",
+      "weaponId": "axe",
+      "bossId": null,
+      "pattern": ["normal", "normal", "normal"],
+      "patternWeapons": ["axe", "axe", "axe"],
+      "match": {
+        "consecutive": true,
+        "interruptOn": ["defend", "switch"],
+        "breakMode": "reset"
+      },
+      "bonus": { "damageMultiplier": 2.0, "extraBossRageCut": 10 },
+      "applyTo": "patternLastOp",
+      "unlock": { "type": "none", "id": null }
+    },
+    {
+      "id": "combo_bow_pierce",
+      "name": "弓箭连射",
+      "owner": "player",
+      "scope": "global",
+      "weaponId": null,
+      "bossId": null,
+      "pattern": ["normal", "special", "normal"],
+      "patternWeapons": ["bow", null, "bow"],
+      "match": {
+        "consecutive": true,
+        "interruptOn": ["defend", "switch"],
+        "breakMode": "reset"
+      },
+      "bonus": { "damageMultiplier": 1, "extraBossRageCut": 15 },
+      "applyTo": "patternLastOp",
+      "unlock": { "type": "none", "id": null }
+    },
+    {
       "id": "combo_boss_double",
       "name": "Boss 双连",
       "owner": "boss",
@@ -774,10 +843,10 @@ for each switch 指令 in queue（按 seq 升序）:
 13.1 `bosses[].role` 只能是 `minion / boss`；`role = "boss"` 的数量必须不少于 `map.floors`，且至少存在 1 个 `role = "minion"`，否则无法保证每层 Boss 不重复。
 14. `events[].choices` 固定 3 项；`effects[].kind` 只能是 `gold / hp / skillPoint / enhanceCount / item`，`itemId` / `enhanceCategory` 引用必须存在；`gold` 可用 `min / max / step` 区间替代固定 `value`，三者必须为非负 / ≥ 1 的整数且 `max ≥ min`。
 15. `chests[].gif` 与可选 `closedImage / openedImage` 均位于 `assets/chests/`；有 `openedImage` 时 `openDurationMs` 必须是正整数；`rewards` 使用与事件相同的 Effect 结构（`gold` 区间随机由 `RunController` 按注入 `Rng` 抽取）。
-16. `shop.columns[].offers` 非空；`price` / `refresh.baseCost` / `refresh.costStep` 为非负整数；商品 `kind` 必须与栏位匹配（`weapons → weapon`、`items → item`、`enhance → enhance`），`enhance.amount ≥ 1`。
+16. `shop.columns` 的 `id` 只能是 `weapons / items`；每个栏位必须提供非空 `offers`，或 `pool + slotCount`（`1 ≤ slotCount ≤ pool.length`）；`price` / `refresh.baseCost` / `refresh.costStep` 为非负整数；商品 `kind` 必须与栏位匹配（`weapons → weapon`、`items → item / enhance / skillPoint / upgradeSkill / respec / maxRage / refreshVoucher`），`enhance` / `skillPoint` / `maxRage` 的 `amount ≥ 1`、`respec.refundRate` 在 `(0, 1]`、`refreshVoucher.count ≥ 1`；`shopIcon` 存在时必须位于 `assets/icons/` 下。
 17. `skills` 有且仅有一个空前置的根节点且 `cost = 0`；`prerequisiteIds` 必须存在、无自引用且无环；`upgrades.enhancement.maxLevel ≥ 1` 且 `categories[].id` 只能是 `normalWeapon / specialWeapon`（药品升级本期不做）。
 18. `scenes.scenes` 非空且 id 唯一、`background` 位于 `assets/backgrounds/`（不限制 id 枚举，运行时只注册 `home / map / battle`）；`ui.texts` 必须是非空对象。
-19. `tutorial.json` 恰好 1 个教程且 `enabled = true`；`steps[].id` 唯一，`scene / placement` 属于枚举，`targets` 全部在教程目标白名单（含 `map.node.<固定图节点id>`、`battle.key.<面板键位>`、`inventory.*`、`skills.*` 与 `battle.combo`），`textKey` 存在于 `ui.json.texts`，`advanceOn.event` 属于事件契约集合；`map` 与 `MapGenerator` 输出结构一致（rows/nodes 一一对应、nextIds 引用完整、battle 节点带 `enemies` 与 `bossId`）；`battleNodeId` 指向 `type = battle` 且有 `bossId` 的节点；`startEventId` 存在于 `events.json` 且选项恰 3 个；`bosses.json` 必须含 `tutorial_dummy`（`role = minion`、`tutorialOnly = true`、血量严格低于其它全部小兵）；`tutorialOnly` 为可选布尔，标记的敌人不进随机小兵池。
+19. `tutorial.json` 恰好 1 个教程且 `enabled = true`；`steps[].id` 唯一，`scene / placement` 属于枚举，`targets` 全部在教程目标白名单（含 `map.node.<固定图节点id>`、`battle.key.<面板键位>`、`inventory.*`、`skills.*` 与 `battle.combo`），`textKey` 存在于 `ui.json.texts`，`advanceOn.event` 属于事件契约集合；`map` 与 `MapGenerator` 输出结构一致（rows/nodes 一一对应、nextIds 引用完整、battle 节点带 `enemies` 与 `bossId`）；`battleNodeId` 指向 `type = battle` 且有 `bossId` 的节点；`startEventId` 存在于 `events.json` 且选项恰 3 个；`bosses.json` 必须含 `tutorial_dummy`（`role = minion`、`tutorialOnly = true`、血量严格低于其它全部小兵）；`tutorialOnly` 为可选布尔，标记的敌人不进随机小兵池；`shopPrices` 可选，`price` 为 ≥ 0 的数字、`refreshCost` 为 ≥ 0 的整数。
 
 ## 9. 外层与全局系统契约
 
@@ -864,7 +933,7 @@ for each switch 指令 in queue（按 seq 升序）:
       "id": "event_wounded_monk",
       "title": "受伤的行脚僧",
       "description": "山道旁的破庙里，一位行脚僧捂着伤口靠在柱子上。",
-      "image": "assets/events/wounded_monk.jpg",
+      "image": "assets/events/wounded_monk.png",
       "choices": [
         {
           "id": "help",
@@ -972,7 +1041,9 @@ for each switch 指令 in queue（按 seq 升序）:
 | `offers[].name` / `.category` / `.effect` | string | 池模式必填 | 展示名、类别与效果文案 |
 | `offers[].weaponId` / `.itemId` | string | 条件 | 分别对应 `weapon` / `item` |
 | `offers[].mode` | string | 条件 | 仅 `item`：`inventory` 入背包 / `immediate` 购买即生效 / `bar` 进入顶部道具栏 |
-| `offers[].enhanceCategory` / `.amount` | string / integer | 条件 | 仅 `enhance`，`amount ≥ 1` |
+| `offers[].enhanceCategory` / `.amount` | string / integer | 条件 | 仅 `enhance`；`skillPoint` / `maxRage` 也使用 `amount`，均要求 ≥ 1 |
+| `offers[].refundRate` | number | 条件 | 仅 `respec`，取值 `(0, 1]`，按已花点数返还的比例 |
+| `offers[].count` | integer | 条件 | 仅 `refreshVoucher`，≥ 1，免费刷新次数 |
 | `offers[].shopIcon` | string | 否 | 商品卡图标，必须位于 `assets/icons/` 下的相对路径（如 `assets/icons/shop/offer_michuan.png`）；缺失时按 `kind` 兜底，仍无图标则只显示文字 |
 
 **`items.json` 条目（药品 / 战斗消耗道具）**
@@ -989,8 +1060,9 @@ for each switch 指令 in queue（按 seq 升序）:
 | `battleEffects` | ItemBattleEffect[] | 否 | 使用后施加的战斗 Buff / Debuff，默认 `[]` |
 | `passive` | boolean | 否 | 被动道具：不可主动使用，不进入药品槽与快捷栏，默认 `false` |
 | `reviveOnDeath` | boolean | 否 | 气血归零时自动消耗 1 个并满血复活；持有多个可多次触发，默认 `false` |
-| `usesPerBattle` / `initialCount` | integer | 是 | 每场使用次数与初始存量 |
-| `animDurationMs` | integer | 否 | 使用表现时长 |
+| `usesPerBattle` | integer | 是 | 每场使用次数，≥ 1 |
+| `initialCount` | integer | 否 | 新开局初始存量，默认 `0` |
+| `animDurationMs` | integer | 是 | 使用表现时长，正整数 |
 
 **ItemBattleEffect**（`items.json` 道具战斗效果）
 
@@ -1023,7 +1095,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | `itemBarTotal` / `itemBarUsed` / `itemBarFree` | integer | 道具栏总格 / 已占用 / 空闲格数，每次取快照实时计算 |
 | `columns[].id` / `.titleKey` | string | 栏位信息 |
 | `columns[].refreshCount` / `.refreshCost` | integer | 已刷新次数与当前刷新价 |
-| `columns[].offers[]` | object | 商品模板字段 + `purchased` + `owned`（仅武器） |
+| `columns[].offers[]` | object | 商品模板字段 + `limit` / `remaining` / `purchased` + `owned`（仅武器） |
 
 运行时接口：
 
@@ -1033,8 +1105,8 @@ for each switch 指令 in queue（按 seq 升序）:
 约束：
 
 - 刷新价格 = `baseCost + costStep × refreshCount`，由 meta 计算，UI 只显示。
-- 三栏刷新互不影响；刷新后该栏 `purchased` 全部重置。
-- 每个商品实例限购 1 次；已拥有的武器置灰。
+- 各栏刷新互不影响；刷新后该栏 `purchased` 全部重置。
+- 每件商品按 `limit` 限购（缺省 1 次）；已拥有的武器置灰。
 - 刷新次数与购买记录不写入存档。
 
 ### 9.5 `skills.json`
@@ -1122,6 +1194,7 @@ for each switch 指令 in queue（按 seq 升序）:
 | `floor` | integer | 当前楼层 |
 | `hp` / `maxHp` | number | 当前血量与上限 |
 | `maxRage` | number | 杀气上限，战斗外按满条渲染 |
+| `rage` | number | 当前杀气；战斗外等于 `maxRage`，战斗内由 `BattleScene` 覆写为实时值 |
 | `gold` | integer | 金币 |
 | `skillPoints` | integer | 可用技能点 |
 | `enhanceCounts` | object | 两类（普通武器 / 特殊武器）剩余强化次数 |
@@ -1200,7 +1273,18 @@ for each switch 指令 in queue（按 seq 升序）:
         "yesKey": "tutorial.entry.yes",
         "noKey": "tutorial.entry.no"
       },
-      "map": { "floor": 0, "seed": 0, "rows": [["t0_0"]], "nodes": [], "completedNodeIds": [] },
+      "map": {
+        "floor": 0,
+        "seed": 0,
+        "rows": [["t0_0"], ["t1_0"], ["t2_0"], ["t3_0"]],
+        "nodes": [
+          { "id": "t0_0", "row": 0, "col": 0, "type": "event", "nextIds": ["t1_0"] },
+          { "id": "t1_0", "row": 1, "col": 0, "type": "chest", "nextIds": ["t2_0"] },
+          { "id": "t2_0", "row": 2, "col": 0, "type": "shop", "nextIds": ["t3_0"] },
+          { "id": "t3_0", "row": 3, "col": 0, "type": "battle", "nextIds": [], "enemies": 1, "bossId": "tutorial_dummy" }
+        ],
+        "completedNodeIds": []
+      },
       "startEventId": "tutorial_intro",
       "battleNodeId": "t3_0",
       "shopPrices": { "price": 0, "refreshCost": 0 },
@@ -1231,11 +1315,11 @@ for each switch 指令 in queue（按 seq 升序）:
 |---|---|---|
 | `id` | string | 步骤 id，教程内唯一 |
 | `scene` | `"map"` \| `"battle"` | 该步骤所处场景 |
-| `targets` | string[] | 高亮目标名（可多目标合并挖孔）；收尾步骤可为 `[]`；只允许 §7 白名单：`home.startButton`、`hud.*`、`map.nodeArea`、`map.node.start`、`map.node.<固定图节点id>`、`event.panel / choices / close / leave`、`chest.panel / open / take / close`、`shop.panel / buy / close`、`inventory.panel / list / equipment / detail / combo / stats / close`、`settings.panel / close`、`skills.panel / close`、`battle.playerCard / playerBars / playerBuffs / playerSequence / intent / enemyCard / enemyRage / badges / panel`、`battle.key.<面板键位>`、`battle.switch / defend / undo / submit`、`battle.combo` |
+| `targets` | string[] | 高亮目标名（可多目标合并挖孔）；收尾步骤可为 `[]`；只允许设计文档 §7 白名单（与 `Validator` 的 `TUTORIAL_TARGET_NAMES` 一致）：`home.startButton`、`hud.*`、`map.nodeArea`、`map.node.start`、`map.node.<固定图节点id>`、`event.panel / choices / close / leave`、`chest.panel / open / take / close`、`shop.panel / buy / close`、`inventory.panel / list / equipment / detail / combo / stats / close`、`settings.panel / close`、`skills.panel / close`、`battle.playerCard / playerBars / playerBuffs / playerSequence / intent / enemyCard / enemyRage / badges / panel`、`battle.key.<面板键位>`、`battle.switch / defend / undo / submit`、`battle.combo` |
 | `textKey` | string | 气泡文案键，必须存在于 `ui.json.texts` |
 | `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"center"` | 气泡相对目标的方位；`center` 用于居中弹窗步骤 |
 | `allowTargetClick` | boolean | 是否只放行目标点击（需要玩家操作的步骤为 `true`） |
-| `advanceOn` | `{ event }` | 推进事件；事件名限于 §8 事件契约：`tutorial.started / next / skip / finished`、`scene.entered`、`event.opened / resolved / closed`、`chest.entered / opened / closed`、`shop.entered / bought / closed`、`inventory.opened / closed`、`settings.opened / closed`、`skills.opened / closed`、`battle.entered / commandAdded / switchResolved / turnStarted / settlementCompleted` |
+| `advanceOn` | `{ event }` | 推进事件；事件名限于设计文档 §8 事件契约（与 `src/tutorial/tutorialEvents.js` 一致）：`tutorial.started / next / skip / finished`、`scene.entered`、`event.opened / resolved / closed`、`chest.entered / opened / closed`、`shop.entered / bought / closed`、`inventory.opened / closed`、`settings.opened / closed`、`skills.opened / closed`、`battle.entered / commandAdded / switchResolved / turnStarted / settlementCompleted` |
 
 约束：
 

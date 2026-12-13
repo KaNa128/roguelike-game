@@ -7,7 +7,7 @@
 | 对象 | 血量 | 杀气 |
 |---|---|---|
 | 玩家 | 50 | 10 |
-| Boss | 100 | 30 |
+| 敌人 | 由 `bosses.json` 配置（`boss_01` 为 100） | 由 `bosses.json` 配置（`boss_01` 为 30） |
 
 ## 2. 武器
 
@@ -71,9 +71,9 @@ BOSS_INTENT → PLAYER_PLANNING → PRE_CHECK → SETTLEMENT → TURN_END
 ## 7. Boss AI
 
 - 每回合操作数 2~3 条随机。
-- 阶段划分：HP > 50 为第一阶段（普攻 70% / 特殊 30%）；HP ≤ 50 为第二阶段（普攻 40% / 特殊 60%）。
+- 阶段划分与抽取权重全部来自 `bosses.json` 的 `phases[].hpRange` / `actionWeights`，代码不写死阈值（`boss_01` 为 51~100 与 0~50，权重 60/25/15 与 40/50/10）。
 - 排序随机，按权重抽取，同一回合内可重复。
-- Boss 攻击伤害占位：普攻 6、特殊 10（可调）。
+- 敌人攻击伤害取自 `bosses.json` 的 `actions[].damage`（当前小兵 5~9、Boss 7~15），仍为占位可调。
 - 按层数缩放（整局固定 3 层）：`effective = base × (1 + perFloor × (floor - 1))`，结果 `round1`，字段见 `SCHEMA.md` §3.5。
 
 ## 8. 指令与面板
@@ -86,6 +86,7 @@ BOSS_INTENT → PLAYER_PLANNING → PRE_CHECK → SETTLEMENT → TURN_END
 | 3.1 / 3.2 | 巨斧 / 弓箭（常驻，仅普攻；不耗杀气，共用每场 5 次） |
 | 4.1 / 4.2 | 药品（点击立即使用，不进入操作序列） |
 | 格挡 | 独立按钮，每回合限 5 次 |
+| 撤回 / 提交 | 撤回最右侧一条 / 提交本回合结算 |
 
 - 玩家序列为 LIFO 栈，撤回移除最右侧一条。
 - 撤回后若序列中仍有切换指令，面板保持新武器；切换指令被撤回则面板立即回退。
@@ -111,7 +112,7 @@ BOSS_INTENT → PLAYER_PLANNING → PRE_CHECK → SETTLEMENT → TURN_END
 
 ## 10. 结算要点
 
-- 伤害、杀气、反弹、连招加成的计算顺序在 `data_rules.md` 中定义。
+- 伤害、杀气、连招加成的计算顺序在 `data_rules.md` 中定义。
 - 所有最终数值 `round1`，显示 `toFixed(1)`。
 
 ## 11. 多敌人战斗

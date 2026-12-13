@@ -15,6 +15,7 @@
 - 企划书原件（只读参考）：`e:\2026上  作业\AI辅助应用开发\作业\完整企划书（战斗模块阶段）.docx`
 - 数据结构契约（战斗 + 外层 + 快照的唯一事实源）：`SCHEMA.md`
 - 目录、路由与数据流：`PROJECT-STRUCTURE.md`
+- 新手教程设计与变更：`docs/新手教程-设计文档.md`、`docs/新手教程-变更清单.md`
 - 规则单一事实源：`.trae/rules/`
   - `project_rules.md`：范围、技术栈、分层、场景 / 浮层契约、HUD、代码风格
   - `combat_rules.md`：全部战斗数值与流程，改规则先改这里
@@ -27,9 +28,10 @@
 
 - **V0.1 战斗竖切已实现**：战斗核心、无框尖塔式 UI、背包界面、逻辑测试（`tests/index.html`）。
 - **P0~P3 页面骨架已落地**：场景收敛为 `home / map / battle`；`EventScene` / `ChestScene` 已删除；`OverlayManager` 与六个浮层容器（背包 / 事件 / 宝箱 / 商店 / 技能树 / 设置）可用；HUD、路线图、战斗胜负分流、失败回首页清档已串通。
-- **已补最小配置**：`map.json`、`events.json`、`chests.json`、`shop.json`、`skills.json`、`upgrades.json`，可支撑一局从首页走到 Boss。
+- **已补最小配置**：`map.json`、`events.json`、`chests.json`、`shop.json`、`skills.json`、`upgrades.json`、`items.json`、`tutorial.json`，可支撑一局从首页走到 Boss。
 - **P4 地基已落地**：`SaveManager`（IndexedDB 单存档位、`saveVersion` 迁移、导出/导入接口）已接入 `RunController` 与首页「继续」；`Validator` 已覆盖 `map / events / chests / shop / skills / upgrades`，并校验 Effect 引用与技能树无环。
-- **待实现 / 待扩充**：独立 Resolver 拆分、职业化内容与数值平衡、正式美术与音频；六个浮层当前为可交互骨架，内容需各负责人按目录归属扩充。
+- **教程链路已落地**：`config/tutorial.json` + `src/tutorial/`（`TutorialManager` / 事件契约）+ `src/ui/tutorial/TutorialOverlay.js`，固定教学路线图、聚光灯步骤脚本与 `tutorial_dummy` 教学敌人已接入 `main.js`；`Validator` 校验教程结构、目标白名单与事件契约。
+- **待实现 / 待扩充**：独立 Resolver 拆分、职业化内容与数值平衡、正式美术与音频；六个浮层已可交互，内容与数值仍需各负责人按目录归属扩充。
 - **本期不做**：图鉴、武器异变 / 武器升级树、药品升级、饰品、铸魂、正式美术与音频。
 
 已确认的产品规则：
@@ -51,19 +53,24 @@
 /
 ├─ index.html
 ├─ config/                  # 纯 JSON 数据，逻辑层只读
+├─ docs/                    # 设计文档、预览页与数值表（xlsx）
 ├─ assets/
-│  ├─ backgrounds/          # home / map / battle 背景
-│  ├─ {events,chests,skills,ui}/
-│  └─ {gifs,icons,audio}/
+│  ├─ 角色/                 # 玩家 GIF：单手剑 / 双手剑 / 巨斧 / 弓箭
+│  ├─ 敌人/                 # 敌人 GIF / 素材 / 原型：BOSS 与小兵
+│  ├─ {events,chests,fx}/   # 事件配图、宝箱图与开箱 GIF、特效 GIF
+│  ├─ icons/                # battle / buff / hud / inventory / items / map / shop / 等图标
+│  ├─ videos/               # Boss 登场视频
+│  └─ 事件/                 # 零散事件配图
 ├─ src/
-│  ├─ main.js               # 组合根：配置 → 状态 → 场景 / 浮层注册
+│  ├─ main.js               # 组合根：配置 → 状态 → 场景 / 浮层 / 教程注册
 │  ├─ meta/                 # 外层逻辑：SceneManager / RunController / MapGenerator / StatsCalculator / SceneContext
 │  ├─ scenes/               # 三个场景 + SceneShell
 │  │  └─ overlays/          # OverlayManager + 六个浮层容器
 │  ├─ game/                 # 纯战斗逻辑，禁止 DOM
 │  ├─ state/                # RunState / BattleState / SaveManager
 │  ├─ data/                 # ConfigLoader / Validator
-│  ├─ ui/                   # 战斗渲染 + hud/ + modals/
+│  ├─ tutorial/             # 教程状态机与事件契约（无 DOM）
+│  ├─ ui/                   # 战斗渲染 + hud/ + modals/ + map/ + tutorial/
 │  ├─ styles/
 │  └─ utils/
 └─ tests/                   # 纯逻辑单测（当前平铺于根目录，后续按 game / meta / data / ui 分区）
@@ -84,7 +91,7 @@ python -m http.server 5173
 1. 场景只有 `home / map / battle`；事件、宝箱、商店、背包、技能树、设置必须是浮层，不得注册为 Scene。
 2. 所有数值与文案来自 `config/*.json`，代码中禁止硬编码业务数值；数据结构变更先改 `SCHEMA.md`。
 3. `src/game/` 不得 import `src/ui/`、`src/scenes/`、`src/meta/`，不得访问 DOM。
-4. 只有 `BattleModule` 对外暴露；输入 `{ bossId, scaling, playerSavedData }`，输出 `{ result, playerSavedData, drops, battleLog }`。
+4. 只有 `BattleModule` 对外暴露；输入 `{ bossId | bossIds, scaling, playerSavedData }`，输出 `{ result, playerSavedData, drops, battleLog }`。
 5. 指令入队即快照，结算只读快照，不得读当前面板状态。
 6. 玩家持久状态归 `RunState`，不得写入单场 `battleState`；场景与浮层只能通过 `RunController` 改写。
 7. 属性汇总（血量 / 杀气 / 攻击力）只在 meta 计算，UI 只读 `HudSnapshot` / `StatsSnapshot` / `InventorySnapshot`。
@@ -116,5 +123,5 @@ python -m http.server 5173
 ## 外部阻塞
 
 - Boss 攻击伤害为占位值（普攻 6 / 特殊 10），用户可随时调整。
-- 美术资源：玩家 GIF（待机 / 攻击 / 受击，含无背景版）已接入；Boss 立绘、图标、场景背景、事件配图、宝箱 GIF、技能图标与音频仍使用占位路径与缺省样式，不阻塞逻辑开发。
+- 美术资源：玩家 GIF（`assets/角色/`）、敌人 GIF（`assets/敌人/`）、图标（`assets/icons/`）、事件配图（`assets/events/`）与宝箱图 / 开箱 GIF（`assets/chests/`）已接入；场景背景图（`assets/backgrounds/` 尚未创建，走样式兜底）与音频仍缺，不阻塞逻辑开发。
 - `map.json`、`events.json`、`chests.json`、`shop.json`、`skills.json`、`upgrades.json` 已有最小配置；事件 / 宝箱 / 商店 / 道具内容由 3 号位扩充，数值由 4 号位定稿。

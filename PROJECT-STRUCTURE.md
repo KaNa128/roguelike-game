@@ -11,12 +11,21 @@ d:\AICode\
 ├─ AGENTS.md                         # AI 协作说明
 ├─ PROJECT-STRUCTURE.md              # 本文件：目录、路由、数据流
 ├─ SCHEMA.md                         # 战斗 + 外层 + 快照的唯一字段契约
+├─ docs/                             # 设计文档、预览页与数值表
+│  ├─ 新手教程-设计文档.md / 新手教程-变更清单.md
+│  ├─ PR-feature-data-tutorial-p5.md
+│  ├─ 插画与图标需求清单.md
+│  ├─ event-preview.html / icons-preview.html
+│  └─ 武器表.xlsx / 敌人表.xlsx / 商店道具表.xlsx / 奇遇事件表.xlsx / 技能树表.xlsx
 ├─ .trae/
-│  └─ rules/
-│     ├─ project_rules.md            # 范围 / 分层 / 契约 / 风格
-│     ├─ combat_rules.md             # 战斗规则唯一事实源
-│     ├─ data_rules.md               # 配置与存档规范
-│     └─ collaboration_rules.md      # 4 人目录隔离 / Git / AI 使用边界
+│  ├─ rules/
+│  │  ├─ project_rules.md            # 范围 / 分层 / 契约 / 风格
+│  │  ├─ combat_rules.md             # 战斗规则唯一事实源
+│  │  ├─ data_rules.md               # 配置与存档规范
+│  │  └─ collaboration_rules.md      # 4 人目录隔离 / Git / AI 使用边界
+│  └─ specs/                         # build-battle-node / ui-conformance-fix 规格与任务单
+│
+├─ battle-node-v0.1-summary/         # 战斗节点 V0.1 汇报页（静态 HTML）
 │
 ├─ config/                           # 纯数据层（只读，运行时 fetch）
 │  ├─ battle.config.json             # 回合、杀气、防御、切换、连招、面板、显示精度
@@ -30,23 +39,22 @@ d:\AICode\
 │  ├─ map.json                       # 路线图生成：行数 / 分叉 / 节点权重
 │  ├─ events.json                    # 事件文案、配图与选项效果
 │  ├─ chests.json                    # 宝箱奖励与开箱表现
-│  ├─ shop.json                      # 商店三栏、价格与刷新规则
+│  ├─ shop.json                      # 商店栏位（当前仅 items 池）、价格与刷新规则
 │  ├─ skills.json                    # 技能树节点、前置与消耗
+│  ├─ tutorial.json                  # 新手教程：入口弹窗、固定路线图、步骤脚本与目标引用
 │  └─ ui.json                        # 文案 / Tooltip / HUD 与浮层标签
 
 > `accessories.json`、`soulforge.json`、`drops.json`、`levels.json` 本期未落地，不在 `ConfigLoader` 加载列表内。
 
-├─ assets/                           # 目前仅 assets/gifs/player/ 已落地，其余目录暂未创建
-│  ├─ backgrounds/                   # 场景背景图（home / map / battle，暂缺）
-│  ├─ events/                        # 事件配图（暂缺）
-│  ├─ chests/                        # 宝箱合盖图与开箱 GIF（暂缺）
-│  ├─ skills/                        # 技能树节点图标（预留）
-│  ├─ ui/                            # HUD 图标：金币 / 强化次数 / 设置（预留）
-│  ├─ gifs/
-│  │  ├─ player/                     # 已落地：player_idle / player_attack / player_hurt（含 *_bg 备用）
-│  │  └─ bosses/                     # boss_01 系列（暂缺）
-│  ├─ icons/                         # 动作 / 武器 / 物品 / 地图节点图标（暂缺）
-│  └─ audio/                         # BGM / SFX（预留）
+├─ assets/                           # 美术资源（无 backgrounds/，场景背景走样式兜底）
+│  ├─ 角色/                          # 玩家 GIF：单手剑 / 双手剑 / 巨斧 / 弓箭
+│  ├─ 敌人/                          # 敌人 GIF / 素材 / 原型（BOSS 与小兵）
+│  ├─ events/                        # 事件配图
+│  ├─ chests/                        # 宝箱合盖图与开箱 GIF
+│  ├─ fx/                            # 特效 GIF（heal.gif）
+│  ├─ icons/                         # battle / buff / hud / inventory / items / map / reward / shop / weapons 图标
+│  ├─ videos/                        # Boss 登场视频
+│  └─ 事件/                          # 零散事件配图
 │
 ├─ src/
 │  ├─ main.js                        # 组合根：加载配置 → 建状态 → 注册场景 → 启动 SceneManager
@@ -83,6 +91,8 @@ d:\AICode\
 │  │  ├─ BossAI.js                   # 阶段权重 + 随机序列
 │  │  ├─ CommandQueue.js             # LIFO 队列与快照
 │  │  ├─ PanelState.js               # 面板派生：baseOrder + 队列 switch 推导
+│  │  ├─ RageForecast.js             # 排布期杀气 / 次数实时推演
+│  │  ├─ BlockSystem.js              # 格挡值：获得、吸收、每回合清零
 │  │  ├─ BuffSystem.js               # 道具 Buff / Debuff：修正值、回合开始与到期清理
 │  │  └─ Rng.js                      # 可注入随机源
 │  │
@@ -95,6 +105,10 @@ d:\AICode\
 │  │  ├─ ConfigLoader.js             # 并行 fetch 全部 JSON，深冻结
 │  │  └─ Validator.js                # 结构与引用校验
 │  │
+│  ├─ tutorial/                      # 教程逻辑：无 DOM
+│  │  ├─ TutorialManager.js          # 步骤状态机、进度记忆、断点续播
+│  │  └─ tutorialEvents.js           # 教程事件契约常量（与 Validator 白名单一致）
+│  │
 │  ├─ ui/                            # 表现层 + 通用组件：只读快照
 │  │  ├─ BattleView.js
 │  │  ├─ InventoryView.js            # 战斗内独立背包已弃用，仅保留兼容分支
@@ -106,14 +120,18 @@ d:\AICode\
 │  │  ├─ Tooltip.js
 │  │  ├─ hud/
 │  │  │  └─ HudView.js               # 顶部栏：背包 / 头像 / 血量 / 杀气 / 金币 / 强化次数 / 设置
+│  │  ├─ map/
+│  │  │  └─ MapBoardView.js          # 路线图棋盘：节点、连线、当前层
 │  │  ├─ modals/                     # 浮层视觉组件（容器与开关归 scenes/overlays）
 │  │  │  ├─ InventoryModal.js        # 左装备 / 中槽位 / 右属性
 │  │  │  ├─ EventModal.js            # 左图 + 标题 + 描述 + 三个选项
 │  │  │  ├─ ChestModal.js            # 宝箱图 + 开箱 GIF + 获得物清单
-│  │  │  ├─ ShopModal.js             # 三栏商品 + 每栏刷新
-│  │  │  ├─ SkillTreeModal.js        # 根节点 + 紫 / 青 / 红三枝
+│  │  │  ├─ ShopModal.js             # 栏位商品 + 每栏刷新
+│  │  │  ├─ SkillTreeModal.js        # 根节点 + 红 / 青 / 白 / 金 / 紫分支
 │  │  │  ├─ SettingsModal.js         # 标准设置项
 │  │  │  └─ text.js                  # 文案占位与效果格式化
+│  │  ├─ tutorial/
+│  │  │  └─ TutorialOverlay.js       # 教程浮层：聚光灯挖孔、气泡、入口 / 收尾弹窗
 │  │  ├─ bridge/
 │  │  │  └─ BattlePresenter.js
 │  │  └─ anim/
@@ -128,6 +146,7 @@ d:\AICode\
 │  │  ├─ inventory.css               # 背包与装备栏
 │  │  ├─ modals.css                  # 浮层遮罩、面板、六个浮层
 │  │  ├─ map.css                     # 路线图
+│  │  ├─ tutorial.css                # 教程聚光灯与气泡
 │  │  └─ responsive.css              # 触屏 / 窄屏断点
 │  │
 │  └─ utils/
@@ -143,6 +162,10 @@ d:\AICode\
    ├─ rage.test.js                   # 杀气与破防（1 号位）
    ├─ panel.test.js                  # 面板 / 切换 / 撤回（1 号位）
    ├─ turn-order.test.js             # 回合顺序（1 号位）
+   ├─ map.test.js                    # 地图生成与节点（2 号位）
+   ├─ events.test.js                 # 事件选择与效果结算（2 号位）
+   ├─ shop.test.js                   # 商店会话 / 补位 / 服务类商品（2 号位）
+   ├─ tutorial.test.js               # 教程状态机与固定图契约（4 号位）
    └─ config-validation.test.js      # 配置校验（4 号位）
    # 预留：按 game / meta / ui / data 拆分后，写入权分别为 1 / 2 / 2 / 4 号位
 ```
@@ -160,8 +183,9 @@ d:\AICode\
 | `src/data/` | 配置加载与校验 | 承载业务规则 |
 | `src/ui/` | 战斗渲染、HUD、浮层视觉、输入、演出 | 计算伤害 / 杀气 / 连招 / 属性 / 金币、改逻辑状态 |
 | `src/styles/` | 视觉表现、背景裁切与遮罩、浮层样式 | JSON 数据、脚本 |
-| `assets/backgrounds/` | 场景背景图（home / map / battle） | 脚本、配置 |
-| `assets/{events,chests,skills,ui}/` | 浮层配图、开箱 GIF、技能图标、HUD 图标 | 脚本、配置 |
+| `assets/角色/` | 玩家 GIF（单手剑 / 双手剑 / 巨斧 / 弓箭） | 脚本、配置 |
+| `assets/敌人/` | 敌人 GIF 与素材（BOSS / 小兵）、原型图 | 脚本、配置 |
+| `assets/{events,chests,fx,icons,事件}/` | 事件配图、开箱 GIF、特效、图标 | 脚本、配置 |
 | `tests/` | 纯逻辑回归 | 依赖 DOM 的业务计算 |
 
 ## 3. 依赖方向
@@ -307,7 +331,7 @@ runController.getHudSnapshot();            // HUD 顶部栏
 runController.getStatsSnapshot();          // 血量 / 杀气 / 攻击力
 runController.getInventorySnapshot();      // 背包三栏
 runController.getMapSnapshot();            // MapGraph + 完成状态
-runController.getBattleInput(overrides);   // { bossId, scaling, playerSavedData }
+runController.getBattleInput(overrides);   // { bossId, enemies, scaling, playerSavedData }
 
 // 地图与节点
 runController.ensureMap();                 // 缺地图时按 floorSeed 重建
@@ -328,8 +352,11 @@ runController.getShopSnapshot();
 runController.buyShopOffer(columnId, offerId);
 runController.refreshShopColumn(columnId);
 runController.getSkillTreeSnapshot();
-runController.unlockSkill(skillId);
+runController.upgradeSkill(skillId);       // 技能点升级
+runController.useSkillTome(skillId);       // 秘传书直接满级
 runController.enhanceWeapon(weaponId);
+runController.toggleEquipItem(itemId);     // 药品槽装备 / 卸下
+runController.discardItemBarSlot(index);   // 丢弃道具栏格
 ```
 
 `persist()` 是内部方法：上述意图改完状态后自动写档，调用方不需要手动保存。
@@ -369,7 +396,7 @@ home
 ```text
 BattleScene
   → ctx.getBattleInput()
-  → BattleModule.start({ bossId, scaling, playerSavedData })
+  → BattleModule.start({ bossId | bossIds, scaling, playerSavedData })
   → onResult({ result, playerSavedData, drops, battleLog })
       ├ win → ctx.applyBattleResult(payload, { nodeId, nodeType })
       │        → completeNode（Boss 时内部 advanceFloor）→ navigate('map')
@@ -416,7 +443,7 @@ InventoryModal 强化按钮
   → 扣 1 次 → enhanceLevels +1 → 快照重算 → 写档
 
 SkillTreeModal 节点点击
-  → ctx.unlockSkill(skillId)
+  → ctx.upgradeSkill(skillId)
   → RunController 校验：前置已点亮（≥ 1 级）、skillPoints ≥ cost
   → skillPoints -= cost → unlockedSkillIds 增加 → 快照重算 → 写档
 ```
@@ -469,8 +496,8 @@ SkillTreeModal 节点点击
 
 | 成员 | 物理目录 / 文件 |
 |---|---|
-| 1 号位 | `src/game/`、`src/scenes/BattleScene.js`、战斗 UI 组件（`BattleView / SequenceBar / ActionPanel / StatusBars / BuffBar / FeedbackLayer / Tooltip / InventoryView / bridge / anim`）、`src/styles/battle.css`、`src/state/BattleState.js`、`assets/gifs/{player,bosses}/`、`combat_rules.md`、战斗用例 |
-| 2 号位 | `src/meta/`、`src/scenes/`（除 `BattleScene.js`，含 `overlays/`）、`src/ui/{hud,modals,map}/`、`src/styles/`（除 `battle.css`）、`src/state/{RunState,SaveManager}.js`、`src/data/`、`src/main.js`、`index.html`、`assets/{backgrounds,ui,skills,icons,audio}/`、`AGENTS.md`、`PROJECT-STRUCTURE.md`、`project_rules.md`、`collaboration_rules.md`、`tests/runner.js`、`tests/index.html`、meta 与 UI 用例 |
+| 1 号位 | `src/game/`、`src/scenes/BattleScene.js`、战斗 UI 组件（`BattleView / SequenceBar / ActionPanel / StatusBars / BuffBar / FeedbackLayer / Tooltip / InventoryView / bridge / anim`）、`src/styles/battle.css`、`src/state/BattleState.js`、`assets/角色/`、`assets/敌人/`、`combat_rules.md`、战斗用例 |
+| 2 号位 | `src/meta/`、`src/scenes/`（除 `BattleScene.js`，含 `overlays/`）、`src/ui/{hud,modals,map}/`、`src/styles/`（除 `battle.css`、`tutorial.css`）、`src/state/{RunState,SaveManager}.js`、`src/data/`、`src/main.js`、`index.html`、`assets/{events,chests,fx,icons,事件}/`、`AGENTS.md`、`PROJECT-STRUCTURE.md`、`project_rules.md`、`collaboration_rules.md`、`tests/runner.js`、`tests/index.html`、meta 与 UI 用例 |
 | 3 号位 | `config/events.json`、`config/chests.json`、`config/shop.json`、`config/items.json`、`assets/{events,chests}/` |
 | 4 号位 | `config/` 其余文件、`SCHEMA.md`、`data_rules.md`、`config-validation` 用例与 `tests/data/` |
 
