@@ -195,13 +195,16 @@ export class InventoryView {
       (this.snapshot?.items ?? []).map((item) => [item.id, item.remaining]),
     );
     for (const item of this.items) {
+      const remaining = remainingById.get(item.id) ?? 0;
+      // 数量为 0 的道具不可用，留在列表里只会误导玩家；武器与饰品不受影响。
+      if (remaining <= 0) continue;
       entries.push({
         key: `item:${item.id}`,
         type: 'item',
         id: item.id,
         name: item.name,
         data: item,
-        remaining: remainingById.get(item.id) ?? 0,
+        remaining,
         slot: null,
       });
     }
@@ -307,7 +310,19 @@ export class InventoryView {
 
       const glyph = document.createElement('span');
       glyph.className = 'inventory-item__glyph';
-      glyph.textContent = entry.name.slice(0, 1);
+      // 道具用背包图标；武器 / 饰品与图标缺失时沿用首字占位。
+      const iconSrc = entry.type === 'item' ? entry.data?.inventoryIcon : null;
+      if (iconSrc) {
+        const icon = document.createElement('img');
+        icon.src = iconSrc;
+        icon.alt = entry.name;
+        icon.addEventListener('error', () => {
+          glyph.textContent = entry.name.slice(0, 1);
+        });
+        glyph.appendChild(icon);
+      } else {
+        glyph.textContent = entry.name.slice(0, 1);
+      }
 
       const main = document.createElement('div');
       main.className = 'inventory-item__main';
@@ -480,12 +495,16 @@ export class InventoryView {
     this.menuEntry = entry;
     this.menu.innerHTML = '';
 
+    // 道具没有装备 / 退还概念，菜单中不再生成这两项，避免给出无法执行的入口。
     const options = [
       { key: 'equip', labelKey: 'inventory.menu.equip' },
       { key: 'upgrade', labelKey: 'inventory.menu.upgrade' },
       { key: 'soulforge', labelKey: 'inventory.menu.soulforge' },
       { key: 'unequip', labelKey: 'inventory.menu.unequip' },
-    ];
+    ].filter(
+      (option) =>
+        entry.type !== 'item' || (option.key !== 'equip' && option.key !== 'unequip'),
+    );
 
     for (const option of options) {
       const state = this.menuOptionState(entry, option.key);

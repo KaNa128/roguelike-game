@@ -70,7 +70,7 @@ img {
 
 .boot-error h1 {
   margin: 0 0 10px;
-  font-size: 20px;
+  font-size: 38px;
   color: var(--gold-soft);
 }
 
@@ -79,6 +79,6 @@ img {
   white-space: pre-wrap;
   word-break: break-word;
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-  font-size: 13px;
+  font-size: 25px;
   color: var(--ink-dim);
 }

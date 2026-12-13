@@ -30,7 +30,7 @@
   border-radius: 999px;
   background: rgba(20, 16, 13, 0.72);
   color: var(--gold-soft);
-  font-size: 12px;
+  font-size: 20px;
   letter-spacing: 0.08em;
   padding: 0 14px;
   cursor: pointer;
@@ -41,7 +41,7 @@
   min-width: 40px;
   padding: 0;
   border-radius: 50%;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .hud__button:hover,
@@ -76,7 +76,7 @@
   border-radius: 8px;
   background: rgba(20, 16, 13, 0.45);
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: 20px;
   line-height: 1.1;
   text-align: center;
   word-break: break-all;
@@ -107,6 +107,13 @@
   opacity: 0.72;
 }
 
+.hud__item-slot-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
 /* 道具悬停说明与点击菜单挂在 body 上，避免被浮层层级裁切。 */
 .hud-item-tip {
   position: fixed;
@@ -118,7 +125,7 @@
   background: rgba(16, 12, 10, 0.96);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 23px;
   line-height: 1.6;
   pointer-events: none;
 }
@@ -126,7 +133,7 @@
 .hud-item-tip strong {
   display: block;
   color: var(--gold-soft);
-  font-size: 13px;
+  font-size: 25px;
 }
 
 .hud-item-tip__locked {
@@ -144,13 +151,13 @@
   background: rgba(16, 12, 10, 0.98);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 23px;
 }
 
 .hud-item-menu__title {
   display: block;
   color: var(--gold-soft);
-  font-size: 13px;
+  font-size: 25px;
 }
 
 .hud-item-menu__desc {
@@ -171,7 +178,7 @@
   border-radius: 8px;
   background: rgba(58, 44, 28, 0.8);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 23px;
   cursor: pointer;
 }
 
@@ -189,7 +196,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 20px;
   color: var(--ink-muted);
 }
 
@@ -240,7 +247,7 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   background: rgba(20, 16, 13, 0.6);
-  font-size: 12px;
+  font-size: 20px;
   color: var(--ink-dim);
 }
 
@@ -276,7 +283,7 @@
 }
 
 .hud__chip--pending .hud__chip-value {
-  font-size: 11px;
+  font-size: 20px;
   font-weight: 400;
 }
 

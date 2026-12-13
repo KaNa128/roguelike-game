@@ -1,11 +1,17 @@
 // 宝箱浮层视觉：中央宝箱图，点击开箱后展示获得物清单。
 
 import { effectLabel } from './text.js';
+import { TUTORIAL_EVENTS } from '../../tutorial/tutorialEvents.js';
 
 export class ChestModal {
   constructor({ config, texts }) {
     this.config = config;
     this.texts = texts;
+  }
+
+  // OverlayManager 关闭浮层时调用：上报 chest.closed（教程宝箱步骤的推进条件）。
+  destroy() {
+    this.api?.ctx?.tutorial?.notify?.(TUTORIAL_EVENTS.CHEST_CLOSED, { nodeId: this.nodeId });
   }
 
   mount(container, snapshot, api) {
@@ -29,10 +35,7 @@ export class ChestModal {
     // 未开启时优先显示静帧，点击开箱后再播放 GIF，避免动画在开箱前自动循环。
     image.src = this.chest.closedImage || this.chest.gif;
     image.addEventListener('error', () => stage.classList.add('is-missing'));
-    const glyph = document.createElement('span');
-    glyph.className = 'chest-modal__glyph';
-    glyph.textContent = '箱';
-    stage.append(image, glyph);
+    stage.append(image);
 
     const name = document.createElement('p');
     name.className = 'chest-modal__name';
@@ -49,6 +52,8 @@ export class ChestModal {
     openButton.type = 'button';
     openButton.className = 'overlay-button overlay-button--primary';
     openButton.textContent = this.texts['overlay.chest.open'];
+    // 教程聚光灯目标：先引导「打开宝箱」。
+    openButton.dataset.tutorialTarget = 'chest.open';
     openButton.addEventListener('click', () => this.openBox(openButton));
     this.container.appendChild(openButton);
   }
@@ -69,6 +74,9 @@ export class ChestModal {
       }, this.chest.openDurationMs);
     }
     this.renderRewards(this.rewards);
+    // 上报 chest.opened：教程「打开宝箱」步骤的推进条件。必须在奖励按钮挂载后，
+    // 否则下一步（chest.take）解析目标时按钮还不存在会被当作缺失跳过。
+    this.api?.ctx?.tutorial?.notify?.(TUTORIAL_EVENTS.CHEST_OPENED, { nodeId: this.nodeId });
   }
 
   renderRewards(rewards) {
@@ -100,6 +108,8 @@ export class ChestModal {
     take.type = 'button';
     take.className = 'overlay-button';
     take.textContent = this.texts['overlay.chest.take'];
+    // 教程聚光灯目标：开箱后引导「拿走奖励」收尾。
+    take.dataset.tutorialTarget = 'chest.take';
     take.addEventListener('click', () => this.api.close({ completed: true }));
     list.appendChild(take);
 

@@ -8,7 +8,7 @@
       "gif": "assets/chests/chest_open.gif",
       "openDurationMs": 960,
       "openedImage": "assets/chests/chest_opened.png",
-      "rewards": [{ "kind": "gold", "value": 25 }]
+      "rewards": [{ "kind": "gold", "min": 60, "max": 120, "step": 10 }]
     },
     {
       "id": "chest_lacquer",
@@ -17,7 +17,7 @@
       "gif": "assets/chests/chest_open.gif",
       "openDurationMs": 960,
       "openedImage": "assets/chests/chest_opened.png",
-      "rewards": [{ "kind": "gold", "value": 40 }]
+      "rewards": [{ "kind": "gold", "min": 60, "max": 120, "step": 10 }]
     }
   ]
 }

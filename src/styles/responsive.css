@@ -58,7 +58,7 @@
   }
 
   .battle-title {
-    font-size: 17px;
+    font-size: 32px;
     letter-spacing: 0.1em;
   }
 
@@ -82,12 +82,12 @@
   .action-button {
     flex: 1 1 auto;
     min-width: 0;
-    font-size: 12px;
+    font-size: 23px;
     padding: 6px 8px;
   }
 
   .feedback-toast {
-    font-size: 14px;
+    font-size: 26px;
   }
 }
 

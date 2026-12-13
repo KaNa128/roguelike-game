@@ -19,6 +19,59 @@
       "unlock": { "type": "none", "id": null }
     },
     {
+      "id": "combo_triple_special",
+      "name": "三连特殊",
+      "owner": "player",
+      "scope": "global",
+      "weaponId": null,
+      "bossId": null,
+      "pattern": ["special", "special", "special"],
+      "match": {
+        "consecutive": true,
+        "interruptOn": ["defend", "switch"],
+        "breakMode": "reset"
+      },
+      "bonus": { "damageMultiplier": 1.5, "extraBossRageCut": 6 },
+      "applyTo": "patternLastOp",
+      "unlock": { "type": "none", "id": null }
+    },
+    {
+      "id": "combo_axe_triple",
+      "name": "巨斧三连",
+      "owner": "player",
+      "scope": "weapon",
+      "weaponId": "axe",
+      "bossId": null,
+      "pattern": ["normal", "normal", "normal"],
+      "patternWeapons": ["axe", "axe", "axe"],
+      "match": {
+        "consecutive": true,
+        "interruptOn": ["defend", "switch"],
+        "breakMode": "reset"
+      },
+      "bonus": { "damageMultiplier": 2.0, "extraBossRageCut": 10 },
+      "applyTo": "patternLastOp",
+      "unlock": { "type": "none", "id": null }
+    },
+    {
+      "id": "combo_bow_pierce",
+      "name": "弓箭连射",
+      "owner": "player",
+      "scope": "global",
+      "weaponId": null,
+      "bossId": null,
+      "pattern": ["normal", "special", "normal"],
+      "patternWeapons": ["bow", null, "bow"],
+      "match": {
+        "consecutive": true,
+        "interruptOn": ["defend", "switch"],
+        "breakMode": "reset"
+      },
+      "bonus": { "damageMultiplier": 1, "extraBossRageCut": 15 },
+      "applyTo": "patternLastOp",
+      "unlock": { "type": "none", "id": null }
+    },
+    {
       "id": "combo_boss_double",
       "name": "Boss 双连",
       "owner": "boss",

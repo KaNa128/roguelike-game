@@ -107,9 +107,10 @@ export function createMapScene() {
 
     const result = await ctx.openOverlay(node.type, { nodeId: node.id });
     // 商店即使是通过 HUD 切走（result 为 null），也记录为当前节点，便于重新进入。
-    // 教程内事件浮层只要关闭就视为完成：新手可能直接点 X 离开，若不算完成会卡死后续节点门控。
-    const tutorialEventClosed = ctx.tutorial?.isActive?.() && node.type === 'event';
-    if (result?.completed || tutorialEventClosed || node.type === 'shop') {
+    // 教程内事件 / 宝箱浮层只要关闭就视为完成：新手可能直接 Esc 离开，若不算完成会卡死后续节点门控。
+    const tutorialClosed = ctx.tutorial?.isActive?.()
+      && (node.type === 'event' || node.type === 'chest');
+    if (result?.completed || tutorialClosed || node.type === 'shop') {
       ctx.completeNode(node.id);
       render();
     }

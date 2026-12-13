@@ -99,6 +99,10 @@ async function boot() {
           texts,
           // 步骤声明的 scene 与当前场景不一致时先隐藏，等 scene.entered 再重绘。
           getScene: () => manager.current(),
+          // 收尾弹窗轮播各层 BOSS：只取 role = boss 的待机动图，不写死资源路径。
+          bosses: (config.bosses?.bosses ?? [])
+            .filter((boss) => boss.role === 'boss')
+            .map((boss) => ({ name: boss.name, gif: boss.art?.idle })),
         })
       : null;
     const tutorialFacade = tutorialManager
@@ -146,10 +150,11 @@ async function boot() {
       host: shell.overlayHost,
       overlays,
       // 浮层关闭后刷新 HUD，保证金币 / 强化次数 / 技能点 / 道具栏立即同步；同时恢复被暂停的教程。
-      onClose: () => {
-        // 背包 / 设置讲解的收尾步骤依靠关闭事件推进（§5.2）；其他浮层关闭时该事件自动忽略。
-        tutorialFacade?.notify(TUTORIAL_EVENTS.INVENTORY_CLOSED, {});
-        tutorialFacade?.notify(TUTORIAL_EVENTS.SETTINGS_CLOSED, {});
+      onClose: (id) => {
+        // 背包 / 技能树 / 设置讲解的收尾步骤依靠各自的关闭事件推进（§5.2），只上报刚关闭的那个浮层。
+        if (id === 'inventory') tutorialFacade?.notify(TUTORIAL_EVENTS.INVENTORY_CLOSED, {});
+        if (id === 'settings') tutorialFacade?.notify(TUTORIAL_EVENTS.SETTINGS_CLOSED, {});
+        if (id === 'skills') tutorialFacade?.notify(TUTORIAL_EVENTS.SKILLS_CLOSED, {});
         shell.hud.render(context.getHudSnapshot());
         tutorialOverlay?.handleOverlayClosed();
       },
@@ -157,6 +162,7 @@ async function boot() {
       onOpen: (id) => {
         if (id === 'inventory') tutorialFacade?.notify(TUTORIAL_EVENTS.INVENTORY_OPENED, {});
         if (id === 'settings') tutorialFacade?.notify(TUTORIAL_EVENTS.SETTINGS_OPENED, {});
+        if (id === 'skills') tutorialFacade?.notify(TUTORIAL_EVENTS.SKILLS_OPENED, {});
         tutorialOverlay?.handleOverlayOpened(id);
       },
     });

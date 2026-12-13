@@ -4,7 +4,7 @@
     {
       "id": "event_wounded_monk",
       "title": "受伤的行脚僧",
-      "image": "assets/events/wounded_monk.jpg",
+      "image": "assets/events/wounded_monk.png",
       "description": "山道旁的破庙里，一位行脚僧捂着伤口靠在柱子上。他抬眼看了看你，没有开口求助。庙外风声很紧。",
       "choices": [
         {
@@ -30,7 +30,7 @@
     {
       "id": "event_broken_cart",
       "title": "翻倒的货车",
-      "image": "assets/events/broken_cart.jpg",
+      "image": "assets/events/broken_cart.png",
       "description": "一辆货车侧翻在路中央，散落着几只木箱，车夫蹲在路边发愁。远处传来马蹄声。",
       "choices": [
         {
@@ -56,7 +56,7 @@
     {
       "id": "event_chapter_1",
       "title": "入世",
-      "image": "assets/events/chapter_1.jpg",
+      "image": "assets/events/chapter_1.png",
       "tier": "floorStart",
       "floor": 1,
       "tags": "第1层·章节事件 / 功能向",
@@ -85,7 +85,7 @@
     {
       "id": "event_chapter_2",
       "title": "中局",
-      "image": "assets/events/chapter_2.jpg",
+      "image": "assets/events/chapter_2.png",
       "tier": "floorStart",
       "floor": 2,
       "tags": "第2层·章节事件 / 功能向",
@@ -114,7 +114,7 @@
     {
       "id": "event_chapter_3",
       "title": "决战",
-      "image": "assets/events/chapter_3.jpg",
+      "image": "assets/events/chapter_3.png",
       "tier": "floorStart",
       "floor": 3,
       "tags": "第3层·章节事件 / 功能向",
@@ -141,9 +141,302 @@
       ]
     },
     {
+      "id": "event_mountain_bandits",
+      "title": "山道劫匪",
+      "image": "assets/events/mountain_bandits.png",
+      "description": "三名蒙面人拦住窄道，为首者拿刀背敲了敲你的行囊：“此路是我开，留下买路钱。”身后两人已经散开，堵住退路。",
+      "choices": [
+        {
+          "id": "pay",
+          "label": "交出买路钱",
+          "result": "对方掂了掂钱袋，挥手放你过去。",
+          "effects": [{ "kind": "gold", "value": -20 }]
+        },
+        {
+          "id": "fight",
+          "label": "拔刀硬闯",
+          "result": "你撂倒两人，第三个人丢下一道符箓逃进林子。",
+          "effects": [
+            { "kind": "hp", "value": -5 },
+            { "kind": "item", "itemId": "item_menggong_talisman", "value": 1 }
+          ]
+        },
+        {
+          "id": "detour",
+          "label": "绕道而行",
+          "result": "你退回岔路，多走了半日，所幸平安无事。",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "event_herbalist",
+      "title": "采药老人",
+      "image": "assets/events/herbalist.png",
+      "description": "溪边一位采药老人正整理背篓，篓里的草药还带着露水。他抬头看看你，指了指不远处陡坡上的几株药草。",
+      "choices": [
+        {
+          "id": "help",
+          "label": "替老人采药",
+          "result": "老人挑了一包晒好的药递给你，说这药性烈，用时需慎。",
+          "effects": [{ "kind": "item", "itemId": "item_huichun_san", "value": 1 }]
+        },
+        {
+          "id": "buy",
+          "label": "买下救命丹",
+          "result": "老人沉吟片刻，从怀里摸出一枚蜡封丹丸，收了你的碎银。",
+          "effects": [
+            { "kind": "gold", "value": -25 },
+            { "kind": "item", "itemId": "item_baoming_dan", "value": 1 }
+          ]
+        },
+        {
+          "id": "leave",
+          "label": "婉言谢绝",
+          "result": "你拱了拱手，继续赶路。",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "event_gambling_den",
+      "title": "荒村赌坊",
+      "image": "assets/events/gambling_den.png",
+      "description": "荒村里竟有一间赌坊，油灯下几个人围着骰盅，眼神比灯火还亮。庄家见你进门，笑着让出一个位置。",
+      "choices": [
+        {
+          "id": "bet",
+          "label": "押上一把",
+          "result": "骰盅一开，满堂哗然，你赢了个盆满钵满。",
+          "effects": [{ "kind": "gold", "value": 45 }]
+        },
+        {
+          "id": "watch",
+          "label": "只看不赌",
+          "result": "你看了几局，把庄家换骰的手法记在心里。",
+          "effects": [{ "kind": "skillPoint", "value": 1 }]
+        },
+        {
+          "id": "leave",
+          "label": "转身离开",
+          "result": "你不想沾这股烟气，推门走入夜色。",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "event_poison_marsh",
+      "title": "瘴气沼泽",
+      "image": "assets/events/poison_marsh.png",
+      "description": "前路被一片墨绿色瘴气罩住，雾里隐约露出白骨，又隐约传来铃声。风一吹，气味呛得人眼眶发酸。",
+      "choices": [
+        {
+          "id": "cross",
+          "label": "屏息穿过",
+          "result": "你踩着白骨一路疾行，在雾散处捡到一只钱袋，胸口却闷得发疼。",
+          "effects": [
+            { "kind": "hp", "value": -12 },
+            { "kind": "gold", "value": 30 }
+          ]
+        },
+        {
+          "id": "detour",
+          "label": "绕道而行",
+          "result": "你沿高地绕开瘴气，多费了些脚力。",
+          "effects": []
+        },
+        {
+          "id": "gather",
+          "label": "采撷雾边药草",
+          "result": "你冒险采了几株药草，指尖被汁液灼得发麻。",
+          "effects": [
+            { "kind": "hp", "value": -5 },
+            { "kind": "item", "itemId": "item_ningshen_san", "value": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "event_broken_shrine",
+      "title": "破庙神像",
+      "image": "assets/events/broken_shrine.png",
+      "description": "荒庙里供着一尊无面神像，供桌积了厚灰，烛台上却残留着新蜡。神像低垂着头，像在听什么。",
+      "choices": [
+        {
+          "id": "offer",
+          "label": "上香供奉",
+          "result": "香火骤亮，你心头一片清明，只是钱袋轻了些。",
+          "effects": [
+            { "kind": "gold", "value": -15 },
+            { "kind": "skillPoint", "value": 1 }
+          ]
+        },
+        {
+          "id": "smash",
+          "label": "砸开神像",
+          "result": "泥胎裂开，里面滚出一只旧香囊，气味辛辣刺鼻。",
+          "effects": [{ "kind": "item", "itemId": "item_poqi_san", "value": 1 }]
+        },
+        {
+          "id": "ignore",
+          "label": "合十离开",
+          "result": "你替神像拂去肩上落灰，转身出门。",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "event_wounded_soldier",
+      "title": "重伤的镖师",
+      "image": "assets/events/wounded_soldier.png",
+      "description": "一名镖师靠在界碑旁，腿上插着断箭，仍死死抱着镖箱。他看见你，第一句话是：“劳驾，替我送封信。”",
+      "choices": [
+        {
+          "id": "bandage",
+          "label": "替他包扎",
+          "result": "镖师解下腰间钱袋，又塞给你一瓶伤药作为谢礼。",
+          "effects": [
+            { "kind": "gold", "value": 25 },
+            { "kind": "item", "itemId": "item_guishen_tang", "value": 1 }
+          ]
+        },
+        {
+          "id": "escort",
+          "label": "护送一程",
+          "result": "你把镖师送到镇上，镖局重谢，还赠你一道护身符。",
+          "effects": [
+            { "kind": "gold", "value": 15 },
+            { "kind": "item", "itemId": "item_jinzhongzhao", "value": 1 }
+          ]
+        },
+        {
+          "id": "leave",
+          "label": "摇头离开",
+          "result": "你记下他的话，继续赶路，没有回头。",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "event_snake_pit",
+      "title": "蛇窟",
+      "image": "assets/events/snake_pit.png",
+      "description": "崖壁下有一处坍塌的蛇窟，洞口散着几枚铜钱和一只完好的皮囊。里面传来细碎的鳞片摩擦声。",
+      "choices": [
+        {
+          "id": "reach",
+          "label": "探身取钱",
+          "result": "你一把抓出钱袋，手背却被蛇牙划开一道口子。",
+          "effects": [
+            { "kind": "gold", "value": 40 },
+            { "kind": "hp", "value": -10 }
+          ]
+        },
+        {
+          "id": "burn",
+          "label": "熏烟驱蛇",
+          "result": "蛇群退散，你在灰烬里翻出一只鼓鼓的毒囊。",
+          "effects": [{ "kind": "item", "itemId": "item_shixin_pouch", "value": 1 }]
+        },
+        {
+          "id": "avoid",
+          "label": "远远绕开",
+          "result": "你贴着崖壁快步走过，没有惊动它们。",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "event_deserted_camp",
+      "title": "废弃营地",
+      "image": "assets/events/deserted_camp.png",
+      "description": "林间有片刚熄不久的营地，篝火还余着温，帐篷里传来压抑的呻吟。地上散落着刀鞘和干粮袋。",
+      "choices": [
+        {
+          "id": "search",
+          "label": "翻找物资",
+          "result": "你摸到一道符箓，也惊动了帐中的人，挨了一下闷棍。",
+          "effects": [
+            { "kind": "hp", "value": -6 },
+            { "kind": "item", "itemId": "item_zhanyi_talisman", "value": 1 }
+          ]
+        },
+        {
+          "id": "treat",
+          "label": "替伤者处理伤口",
+          "result": "伤者缓过气，从贴身衣袋里摸出一枚大还丹塞给你。",
+          "effects": [{ "kind": "item", "itemId": "item_dahuan_dan", "value": 1 }]
+        },
+        {
+          "id": "leave",
+          "label": "悄悄退走",
+          "result": "你放轻脚步离开，把呻吟留在身后。",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "event_ferryman",
+      "title": "渡口船夫",
+      "image": "assets/events/ferryman.png",
+      "description": "渡口只泊着一条小船，船夫袖着手蹲在船头：“过河十文，少一文不走。”水面泛着冷光。",
+      "choices": [
+        {
+          "id": "pay",
+          "label": "付船钱",
+          "result": "船到对岸，船夫见你爽快，多塞给你一包干粮。",
+          "effects": [
+            { "kind": "gold", "value": -10 },
+            { "kind": "item", "itemId": "item_ration", "value": 1 }
+          ]
+        },
+        {
+          "id": "row",
+          "label": "替船夫撑船",
+          "result": "你替他把船撑到对岸，船夫笑着甩给你一道顺风符抵船钱。",
+          "effects": [{ "kind": "item", "itemId": "item_huifeng_talisman", "value": 1 }]
+        },
+        {
+          "id": "swim",
+          "label": "泅水过河",
+          "result": "河水刺骨，你狼狈爬上岸，冻得说不出话。",
+          "effects": [{ "kind": "hp", "value": -8 }]
+        }
+      ]
+    },
+    {
+      "id": "event_ruined_dojo",
+      "title": "荒废武馆",
+      "image": "assets/events/ruined_dojo.png",
+      "description": "镇外武馆门匾歪斜，院内木人桩落满尘土，墙上还挂着半幅拳谱。风穿过破窗，吹得拳谱哗哗作响。",
+      "choices": [
+        {
+          "id": "study",
+          "label": "研读残谱",
+          "result": "你照着残谱比划半晌，隐隐摸到一点门道。",
+          "effects": [{ "kind": "skillPoint", "value": 1 }]
+        },
+        {
+          "id": "spar",
+          "label": "拆解木人桩",
+          "result": "你被机关打中几下，却打通了筋骨，还从桩底摸出一张旧符。",
+          "effects": [
+            { "kind": "hp", "value": -5 },
+            { "kind": "item", "itemId": "item_tiegu_talisman", "value": 1 }
+          ]
+        },
+        {
+          "id": "leave",
+          "label": "收拾心情离开",
+          "result": "你把拳谱挂回原处，掩上门。",
+          "effects": []
+        }
+      ]
+    },
+    {
       "id": "tutorial_intro",
       "title": "初入江湖",
-      "image": "assets/events/tutorial_intro.jpg",
+      "image": "assets/events/tutorial_intro.png",
       "description": "山脚空地上，一位老拳师立在木人桩旁。他捋须朝你示意：「后生，先随我走一遍基础，再谈闯荡。」",
       "choices": [
         {

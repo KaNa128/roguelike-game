@@ -32,7 +32,7 @@ export class InventoryModal {
     this.selectedKey =
       snapshot.weapons.find((weapon) => weapon.category === 'normal')?.id ??
       snapshot.weapons[0]?.id ??
-      snapshot.items[0]?.id ??
+      snapshot.items.find((item) => item.remaining > 0)?.id ??
       null;
     this.render();
   }
@@ -52,13 +52,16 @@ export class InventoryModal {
         slot: equipped.get(weapon.id) ?? null,
         weapon,
       })),
-      ...this.snapshot.items.map((item) => ({
-        key: item.id,
-        type: 'item',
-        name: item.name,
-        slot: equippedItems.has(item.id) ? { key: 'item', group: 'item' } : null,
-        item,
-      })),
+      ...this.snapshot.items
+        // 数量为 0 的道具不可用，留在列表里只会误导玩家；武器不受影响。
+        .filter((item) => item.remaining > 0)
+        .map((item) => ({
+          key: item.id,
+          type: 'item',
+          name: item.name,
+          slot: equippedItems.has(item.id) ? { key: 'item', group: 'item' } : null,
+          item,
+        })),
     ];
   }
 
@@ -275,43 +278,7 @@ export class InventoryModal {
     uses.className = 'inventory-modal__line';
     uses.textContent = this.t('inventory.uses', { n: entry.item.remaining });
     detail.append(heal, uses);
-    detail.appendChild(this.buildItemEquip(entry.item));
     return detail;
-  }
-
-  // 药品装备：非「立即」药品需装备后才会出现在战斗 4.x 键位。
-  buildItemEquip(item) {
-    const wrap = document.createElement('div');
-    wrap.className = 'inventory-modal__enhance';
-
-    const slots = this.snapshot.equippedItemIds ?? [];
-    const hasEmptySlot = slots.some((itemId) => !itemId);
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'overlay-button';
-    button.textContent = item.equipped
-      ? this.texts['inventory.unequip']
-      : this.texts['inventory.equip'];
-
-    const noCount = !item.equipped && item.remaining <= 0;
-    button.disabled = this.snapshot.inBattle
-      || noCount
-      || (!item.equipped && !hasEmptySlot);
-    if (this.snapshot.inBattle) button.title = this.texts['inventory.reason.battle'];
-    else if (noCount) button.title = this.texts['inventory.noItemCount'];
-    else if (!item.equipped && !hasEmptySlot) button.title = this.texts['inventory.slotFull'];
-
-    button.addEventListener('click', () => this.toggleEquip(item.id));
-    wrap.appendChild(button);
-    return wrap;
-  }
-
-  toggleEquip(itemId) {
-    this.api.ctx.toggleEquipItem(itemId);
-    this.snapshot = this.api.ctx.getInventorySnapshot();
-    this.selectedKey = itemId;
-    this.render();
   }
 
   buildEnhance(weapon) {

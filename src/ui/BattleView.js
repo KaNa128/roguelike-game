@@ -65,15 +65,19 @@ export class BattleView {
   }
 
   // 缩放规则只跟随「当前正在展示的立绘」，避免异步恢复空闲帧时沿用别的武器缩放。
-  applyPlayerArtScale(art) {
-    const idle = art?.idle ?? '';
-    const zoomed = idle.includes('/单手剑/');
-    this.playerImg.classList.toggle('is-zoomed', zoomed);
-    this.playerImg.dataset.art = idle.includes('/双手剑/')
+  // source 允许传入攻击素材路径，保证特殊武器攻击 GIF 按自身画布缩放。
+  applyPlayerArtScale(art, source = null) {
+    const path = source ?? art?.idle ?? '';
+    this.playerImg.classList.toggle('is-zoomed', path.includes('/单手剑/'));
+    this.playerImg.dataset.art = path.includes('/双手剑/')
       ? 'two_hand_blade'
-      : idle.includes('/单手剑/')
+      : path.includes('/单手剑/')
         ? 'sword_single'
-        : '';
+        : path.includes('/巨斧/')
+          ? 'giant_axe'
+          : path.includes('/弓箭/')
+            ? 'bow'
+            : '';
   }
 
   // 切换回放用的当前武器：只改立绘与待机 GIF，不改战斗数值。
@@ -98,7 +102,6 @@ export class BattleView {
         <header class="battle-header">
           <div class="battle-header__title">
             <h1 class="battle-title"></h1>
-            <span class="battle-phase"></span>
           </div>
           <div class="battle-header__meta">
             <span class="battle-turn"></span>
@@ -135,7 +138,7 @@ export class BattleView {
                 <span class="badge badge--break hidden" data-boss-break></span>
                 <span class="badge badge--block hidden" data-boss-block></span>
               </div>
-              <div class="fighter__bars" data-boss-bars></div>
+              <div class="fighter__bars" data-boss-bars data-tutorial-target="battle.enemyRage"></div>
               <div class="fighter__buffs" data-boss-buffs></div>
             </div>
           </section>
@@ -166,7 +169,6 @@ export class BattleView {
     this.bossImg = this.bossEl.querySelector('.portrait__img');
     this.playerFxImg = this.playerEl.querySelector('.portrait__fx');
     this.turnEl = this.root.querySelector('.battle-turn');
-    this.phaseEl = this.root.querySelector('.battle-phase');
     this.titleEl = this.root.querySelector('.battle-title');
     this.overlay = this.root.querySelector('[data-result]');
     this.resultTitle = this.root.querySelector('.result-title');
@@ -360,7 +362,6 @@ export class BattleView {
 
     this.playerNameEl.textContent = this.texts['player.name'];
     this.turnEl.textContent = this.t('battle.turn', { turn: snapshot.turn });
-    this.phaseEl.textContent = this.texts['label.phase'][snapshot.phase] ?? snapshot.phase;
 
     this.playerBars.render(snapshot.player);
     this.hudValues = {
@@ -564,7 +565,7 @@ export class BattleView {
     const gif = side === 'player' ? this.playerGif : unit?.gif;
     if (!art || !gif) return;
     // 攻击 GIF 可能属于另一把武器，缩放必须跟随这条攻击的素材，而不是面板当前武器。
-    if (side === 'player') this.applyPlayerArtScale(art);
+    if (side === 'player') this.applyPlayerArtScale(art, art.attack);
     gif.show(art.attack);
   }
 
@@ -595,7 +596,6 @@ export class BattleView {
     switch (event.type) {
       case 'turnStart':
         this.turnEl.textContent = this.t('battle.turn', { turn: event.turn });
-        this.phaseEl.textContent = this.texts['label.phase'].BOSS_INTENT;
         this.setActive(null);
         // 每回合从基础武器顺序开始回放，切换指令之后再换成新武器。
         this.useWeaponArt(this.lastSnapshot?.panel?.baseOrder?.[0]);
@@ -603,7 +603,6 @@ export class BattleView {
       case 'intentRevealed': {
         const items = event.meta.items ?? [];
         this.setActive('boss', items[0]?.bossIndex ?? this.activeEnemyIndex);
-        this.phaseEl.textContent = this.texts['label.phase'].PLAYER_PLANNING;
         // 每个敌人只展示自己的意图条目。
         this.enemyUnits.forEach((unit, index) => {
           const bossName = unit.nameEl.textContent;
